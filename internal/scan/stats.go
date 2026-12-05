@@ -73,7 +73,9 @@ type Stats struct {
 	Launches     map[string]int `json:"launches"`
 	Harness      string         `json:"harness_of_the_year"`
 
-	Exploded Wreckage `json:"exploded"`
+	Exploded  Wreckage  `json:"exploded"`
+	Materials Materials `json:"materials"` // what the year's commits added
+	Labour    []Labour  `json:"labour"`    // agent sessions by what they mostly did, in Modes order
 
 	Harnesses []HarnessUse `json:"harnesses"` // in reading order
 	Tokens    int64        `json:"tokens"`    // fresh input + output, all harnesses
@@ -113,7 +115,20 @@ func Run(o Options) (*Stats, error) {
 	days := map[string]int{}       // prompts + commits per date
 	promptDays := map[string]int{} // prompts per date, for the busiest day
 
+	// Git is mostly waiting on git itself, so it runs while the harness logs are read.
+	type gitDone struct {
+		res GitResult
+		src Source
+	}
+	gitCh := make(chan gitDone, 1)
+	go func() {
+		g, src := gitActivity(o)
+		gitCh <- gitDone{g, src}
+	}()
+
 	// Coding harnesses: every prompt typed, and tokens per model.
+	labour := newLabourBook()
+	defer func() { st.Labour = labour[:] }()
 	for _, r := range harnessReaders {
 		o.start(r.name)
 		u, src := r.read(o)
@@ -126,6 +141,7 @@ func Run(o Options) (*Stats, error) {
 			st.HourCounts[t.In(o.Loc).Hour()]++
 		}
 		st.Exploded.add(u.wreck)
+		labour.merge(u.labour)
 		st.Exploded.UsageLimits += distinctHours(u.limits)
 		if h := u.harness(r.name); src.Found || h.Tokens > 0 {
 			st.Harnesses = append(st.Harnesses, h)
@@ -148,8 +164,9 @@ func Run(o Options) (*Stats, error) {
 
 	// Git: commits by the person, and repos whose first commit falls in the year.
 	o.start("Git repos")
-	g, src := gitActivity(o)
-	st.add(o, src)
+	done := <-gitCh
+	g := done.res
+	st.add(o, done.src)
 	for _, t := range g.Commits {
 		month(t).Commits++
 		st.Commits++
@@ -161,6 +178,7 @@ func Run(o Options) (*Stats, error) {
 	}
 	st.ReposAlive = g.Alive
 	st.Exploded.NodeModules = g.NodeModule
+	st.Materials = g.Materials
 	st.Exploded.DiskFree, st.Exploded.DiskTotal = disk(o.Home)
 
 	// Months with token logs on disk are measured; the rest are rebuilt from activity.

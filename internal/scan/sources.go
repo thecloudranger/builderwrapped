@@ -3,12 +3,14 @@ package scan
 import (
 	"bufio"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -160,7 +162,8 @@ type GitResult struct {
 	Commits    []time.Time
 	RepoStarts []time.Time
 	Alive      int
-	NodeModule int // repos with a node_modules folder still on disk
+	NodeModule int       // repos with a node_modules folder still on disk
+	Materials  Materials // what the year's own commits added
 }
 
 // Folders under Home where people keep repos.
@@ -182,6 +185,7 @@ func gitActivity(o Options) (GitResult, Source) {
 	}
 	global := strings.ToLower(strings.TrimSpace(gitOut(o.Home, "config", "--global", "user.email")))
 	cutoff := time.Now().AddDate(0, 0, -30)
+	var measure []repoEmails
 	for _, repo := range repos {
 		if fi, err := os.Stat(filepath.Join(repo, "node_modules")); err == nil && fi.IsDir() {
 			res.NodeModule++
@@ -193,11 +197,11 @@ func gitActivity(o Options) (GitResult, Source) {
 		if e := strings.ToLower(strings.TrimSpace(gitOut(repo, "config", "user.email"))); e != "" {
 			emails[e] = true
 		}
-		// %at author time, %ae author email; all branches, no merges twice.
+		// %at author time, %ae author email; all branches.
 		out := gitOut(repo, "log", "--all", "--format=%at %ae")
 		var first time.Time
 		var last time.Time
-		mine := 0
+		mine, mineThisYear := 0, 0
 		for _, line := range strings.Split(out, "\n") {
 			parts := strings.Fields(line)
 			if len(parts) != 2 {
@@ -220,10 +224,14 @@ func gitActivity(o Options) (GitResult, Source) {
 			mine++
 			if inYear(t, o) {
 				res.Commits = append(res.Commits, t)
+				mineThisYear++
 			}
 		}
 		if mine == 0 {
 			continue
+		}
+		if mineThisYear > 0 {
+			measure = append(measure, repoEmails{repo, emails})
 		}
 		src.Items++
 		if !first.IsZero() && inYear(first, o) {
@@ -233,9 +241,55 @@ func gitActivity(o Options) (GitResult, Source) {
 			}
 		}
 	}
+	res.Materials = gitMaterials(measure, o)
 	src.Found = src.Items > 0
 	span(&src, res.Commits, o.Loc)
 	return res, src
+}
+
+type repoEmails struct {
+	repo   string
+	emails map[string]bool
+}
+
+// gitMaterials adds up what the year's own commits added, by kind. Diffs are the
+// costly part, so git is asked only for this year's commits by the person's emails,
+// a few repos at a time.
+func gitMaterials(repos []repoEmails, o Options) (total Materials) {
+	results := make([]Materials, len(repos))
+	sem := make(chan struct{}, 6)
+	var wg sync.WaitGroup
+	for i, r := range repos {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			args := []string{"log", "--all", "--no-merges", "--numstat", "--format=@%ae",
+				fmt.Sprintf("--since=%d-01-01", o.Year), fmt.Sprintf("--until=%d-01-01", o.Year+1)}
+			for e := range r.emails {
+				args = append(args, "--author="+e)
+			}
+			mine := false
+			for _, line := range strings.Split(gitOut(r.repo, args...), "\n") {
+				if email, ok := strings.CutPrefix(line, "@"); ok {
+					mine = len(r.emails) == 0 || r.emails[strings.ToLower(email)]
+					continue
+				}
+				if row := strings.SplitN(line, "\t", 3); mine && len(row) == 3 {
+					results[i].addFile(row[0], row[2])
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	for _, m := range results {
+		total.Code += m.Code
+		total.Docs += m.Docs
+		total.Data += m.Data
+		total.Media += m.Media
+	}
+	return total
 }
 
 func findRepos(dir string, depth int, seen map[string]bool, out *[]string) {

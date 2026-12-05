@@ -52,7 +52,7 @@ var stocks = map[string]paper{
 }
 
 // mixedStock is the default set: each sheet on the stock that suits it.
-var mixedStock = map[string]string{"cover": "cyanotype", "vibes": "riso", "diary": "whiteprint", "plumbing": "cyanotype", "exploded": "night"}
+var mixedStock = map[string]string{"cover": "cyanotype", "vibes": "riso", "diary": "whiteprint", "plumbing": "cyanotype", "bom": "whiteprint", "exploded": "night"}
 
 // Stocks lists the paper choices, the default first.
 func Stocks() []string { return []string{"mixed", "cyanotype", "whiteprint", "riso", "night"} }
@@ -306,8 +306,10 @@ func short(n int64) string {
 	switch {
 	case n >= 1e9:
 		return fmt.Sprintf("%.1fB", float64(n)/1e9)
-	case n >= 1e6:
+	case n >= 1e7:
 		return fmt.Sprintf("%.0fM", float64(n)/1e6)
+	case n >= 1e6:
+		return fmt.Sprintf("%.1fM", float64(n)/1e6) // 1.4M, not 1M
 	case n >= 1e4:
 		return fmt.Sprintf("%.0fK", float64(n)/1e3)
 	}

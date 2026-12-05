@@ -25,6 +25,10 @@ func pages() []page {
 		{"vibes", "The vibes", Vibes, func(st *scan.Stats) bool { return st.Prompts > 0 }},
 		{"diary", "Site diary", Diary, func(st *scan.Stats) bool { return st.ActiveDays > 0 }},
 		{"plumbing", "The plumbing", Plumbing, func(st *scan.Stats) bool { return st.Commits > 0 }},
+		{"bom", "Bill of materials", BillOfMaterials, func(st *scan.Stats) bool {
+			m := st.Materials
+			return m.Code+m.Docs+m.Data+m.Media > 0
+		}},
 		{"exploded", "What exploded", Exploded, func(*scan.Stats) bool { return true }},
 	}
 }
@@ -227,6 +231,8 @@ func writeReceipt(b *strings.Builder, st *scan.Stats) {
 
 	w := st.Exploded
 	b.WriteString(`<h3>How the counts are made</h3>`)
+	b.WriteString("<p><b>Materials</b> are lines your own commits added this year, sorted by file type: code (including HTML and CSS), docs (Markdown, text, PDFs) and config and data (JSON, YAML, CSV). Media counts image, video and font files. Lockfiles, node_modules, vendored and built files are left out, and no file counts for more than 5,000 lines in one commit, so a generated dataset can\u2019t outweigh the year.</p>")
+	b.WriteString("<p><b>Labour</b> sorts each agent session in Claude Code and Codex by what the agent did most: editing files is building, web searches are research, test runs and browser checks are testing, and a session with none of those is planning. Hours are active time; gaps over 15 minutes are left out. Sessions whose logs were deleted are not counted.</p>")
 	fmt.Fprintf(b, "<p><b>\u201cYou\u2019re absolutely right\u201d</b> appears %s times in agent replies: %s said to you, %s inside commands, files and thinking the agent wrote.</p>",
 		commaInt(w.AbsolutelyRight), commaInt(w.AbsolutelyRight-w.RightInWork), commaInt(w.RightInWork))
 	fmt.Fprintf(b, "<p><b>Venting</b> counts prompts with swearing or phrases like \u201cI told you\u201d and \u201cstill not working\u201d, matched against a word list on your machine. English only for now: %s prompts.</p>", commaInt(w.Vented))

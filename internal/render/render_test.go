@@ -27,7 +27,10 @@ func fixture() *scan.Stats {
 		StreakEnd:     "2026-11-15",
 		Days:          map[string]int{"2026-04-07": 3, "2026-04-08": 40, "2026-06-01": 0, "2026-09-26": 12, "2026-10-10": 200, "2026-11-15": 7},
 		ReposAlive:    23,
-		Exploded:      scan.Wreckage{DiskFree: 6.9e9, DiskTotal: 494e9, RiskyCommands: 464, UsageLimits: 2, NodeModules: 15, AbsolutelyRight: 25, RightInWork: 21, Vented: 123},
+		Materials:     scan.Materials{Code: 703313, Docs: 353285, Data: 352342, Media: 1467},
+		Labour: []scan.Labour{{Mode: "Building", Sessions: 39, Hours: 238.8}, {Mode: "Research", Sessions: 2, Hours: 8},
+			{Mode: "Testing", Sessions: 21, Hours: 158.2}, {Mode: "Planning", Sessions: 19, Hours: 1.8}},
+		Exploded: scan.Wreckage{DiskFree: 6.9e9, DiskTotal: 494e9, RiskyCommands: 464, UsageLimits: 2, NodeModules: 15, AbsolutelyRight: 25, RightInWork: 21, Vented: 123},
 		Harnesses: []scan.HarnessUse{
 			{Name: "Claude Code", Prompts: 7018, Models: []scan.ModelUse{{Harness: "Claude Code", Model: "claude-opus-5-5", Tokens: 156843451}}},
 			{Name: "OpenCode", Prompts: 228, Models: []scan.ModelUse{{Harness: "OpenCode", Model: "deepseek-v4.1-flash", Tokens: 24437296}}},
@@ -46,7 +49,7 @@ func fixture() *scan.Stats {
 // TestGolden pins each sheet's SVG. After an intended change, inspect the sheet and
 // run go test ./internal/render -update.
 func TestGolden(t *testing.T) {
-	for name, draw := range map[string]func(*scan.Stats, Opts) string{"vibes": Vibes, "diary": Diary, "plumbing": Plumbing, "exploded": Exploded, "cover": Cover} {
+	for name, draw := range map[string]func(*scan.Stats, Opts) string{"vibes": Vibes, "diary": Diary, "plumbing": Plumbing, "exploded": Exploded, "cover": Cover, "bom": BillOfMaterials} {
 		got := draw(fixture(), Opts{Handle: "@tester"})
 		path := filepath.Join("testdata", name+".golden.svg")
 		if *update {
@@ -68,7 +71,7 @@ func TestGolden(t *testing.T) {
 
 func TestVibesNamesTopModelPerHarness(t *testing.T) {
 	svg := Vibes(fixture(), Opts{})
-	for _, want := range []string{"7,385", "prompts across 3 coding harnesses", "Opus 5.5", "DeepSeek V4.1", "GPT-5.6 Sol", "219M", "13", "51 days", "×25", "1 of 4", "OpenCode, Codex"} {
+	for _, want := range []string{"7,385", "prompts across 3 coding harnesses", "Opus 5.5", "DeepSeek V4.1", "GPT-5.6 Sol", "219M", "13", "51 days", "×25", "1 of 5", "OpenCode, Codex"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("vibes sheet missing %q", want)
 		}
@@ -77,7 +80,7 @@ func TestVibesNamesTopModelPerHarness(t *testing.T) {
 
 func TestDiaryLightsTheStreak(t *testing.T) {
 	svg := Diary(fixture(), Opts{})
-	for _, want := range []string{">181</tspan> days this year.", "51 days in a row", "from Sep 26 to Nov 15", "2 of 4",
+	for _, want := range []string{">181</tspan> days this year.", "51 days in a row", "from Sep 26 to Nov 15", "2 of 5",
 		`class="cell s" style="--n:268;--k:0"`, // Sep 26 is day 268 and the streak's first
 		`fill-opacity="0.75"><title>Apr 8: 40`} {
 		if !strings.Contains(svg, want) {
@@ -91,7 +94,7 @@ func TestDiaryLightsTheStreak(t *testing.T) {
 
 func TestExplodedReportsWreckage(t *testing.T) {
 	svg := Exploded(fixture(), Opts{})
-	for _, want := range []string{">6.9<tspan", ">GB</tspan>", "left on a 494 GB disk on wrap day", ">59<", "of 82 new repos", ">464<", "Demolition crew", "Scaffolder", "123", "4 of 4"} {
+	for _, want := range []string{">6.9<tspan", ">GB</tspan>", "left on a 494 GB disk on wrap day", ">59<", "of 82 new repos", ">464<", "Demolition crew", "Scaffolder", "123", "5 of 5"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("exploded sheet missing %q", want)
 		}
@@ -128,7 +131,7 @@ func TestModelName(t *testing.T) {
 
 func TestPlumbingIsValidAndHonest(t *testing.T) {
 	svg := Plumbing(fixture(), Opts{Handle: "@tester"})
-	for _, want := range []string{"2,152", "commits since April, across 82 new repos", "@tester", "3 of 4"} {
+	for _, want := range []string{"2,152", "commits since April, across 82 new repos", "@tester", "3 of 5"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -193,9 +196,18 @@ func TestReceiptExplainsTradesAndCounts(t *testing.T) {
 
 func TestCoverIsSheetZero(t *testing.T) {
 	svg := Cover(fixture(), Opts{})
-	for _, want := range []string{`viewBox="0 0 1200 675"`, "0 of 4", "builderwrapped.com", "Builder wrapped 2026"} {
+	for _, want := range []string{`viewBox="0 0 1200 675"`, "0 of 5", "builderwrapped.com", "Builder wrapped 2026"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("cover missing %q", want)
+		}
+	}
+}
+
+func TestBillOfMaterialsListsMaterialsAndLabour(t *testing.T) {
+	svg := BillOfMaterials(fixture(), Opts{})
+	for _, want := range []string{">1.4M<", "hours of agent labour", "407", ">703K<", ">1,467<", ">239 h<", "39 sessions", "Planning", "4 of 5"} {
+		if !strings.Contains(svg, want) {
+			t.Errorf("bill of materials missing %q", want)
 		}
 	}
 }

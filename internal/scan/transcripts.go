@@ -14,6 +14,7 @@ type transcriptFacts struct {
 	tokens map[string]int64 // model -> tokens, for replies after the stats cache ends
 	limits []time.Time      // usage limit notices and errors
 	wreck  Wreckage
+	labour labourBook
 }
 
 var (
@@ -26,6 +27,7 @@ var (
 		regexp.MustCompile(`"usage":\{[^}]*?"output_tokens":(\d+)`),
 	}
 	reText   = regexp.MustCompile(`"type":"text","text":"((?:[^"\\]|\\.)*)"`)
+	reTool   = regexp.MustCompile(`"type":"tool_use","id":"[^"]+","name":"([^"]+)"`)
 	reBash   = regexp.MustCompile(`"name":"Bash","input":\{"command":"((?:[^"\\]|\\.)*)"`)
 	hitLimit = [][]byte{[]byte(`"error":"rate_limit"`), []byte("sage limit reached")}
 
@@ -43,17 +45,21 @@ var (
 // commands are counted on every distinct line. Usage limit notices are returned as
 // times; Run folds repeats of the same limit together.
 func readTranscripts(o Options, cacheEnd string) transcriptFacts {
-	f := transcriptFacts{tokens: map[string]int64{}}
+	f := transcriptFacts{tokens: map[string]int64{}, labour: newLabourBook()}
 	year := strconv.Itoa(o.Year)
 	replies := map[string]bool{}
 	seenLine := map[uint64]bool{} // resumed sessions copy earlier lines into a new file
 	files, _ := filepath.Glob(filepath.Join(o.Home, ".claude", "projects", "*", "*.jsonl"))
 	nested, _ := filepath.Glob(filepath.Join(o.Home, ".claude", "projects", "*", "*", "*.jsonl"))
 	for _, path := range append(files, nested...) {
+		var sess session // each transcript file is one session
 		forEachLine(path, func(line []byte) {
 			ts := match(reTS, line)
 			if len(ts) < 10 || ts[:4] != year {
 				return
+			}
+			if t, ok := parseTS(ts); ok {
+				sess.at(t)
 			}
 			switch {
 			case bytes.Contains(line, isReply):
@@ -77,9 +83,19 @@ func readTranscripts(o Options, cacheEnd string) transcriptFacts {
 					f.wreck.RightInWork += n
 				}
 				f.wreck.RightInWork -= said
-				for _, m := range reBash.FindAllSubmatch(line, -1) {
+				cmds := reBash.FindAllSubmatch(line, -1)
+				for _, m := range cmds {
 					if riskyCmd.Match(m[1]) {
 						f.wreck.RiskyCommands++
+					}
+				}
+				for i, m := range reTool.FindAllSubmatch(line, -1) {
+					cmd := ""
+					if string(m[1]) == "Bash" && i < len(cmds) {
+						cmd = string(cmds[min(i, len(cmds)-1)][1])
+					}
+					if mode := toolMode(string(m[1]), cmd); mode >= 0 {
+						sess.tools[mode]++
 					}
 				}
 				id := match(reMsgID, line)
@@ -102,6 +118,7 @@ func readTranscripts(o Options, cacheEnd string) transcriptFacts {
 				}
 			}
 		})
+		f.labour.add(&sess)
 	}
 	delete(f.tokens, "")
 	delete(f.tokens, "<synthetic>")

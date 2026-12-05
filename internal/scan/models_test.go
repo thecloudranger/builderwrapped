@@ -125,3 +125,47 @@ func TestRiskyCmd(t *testing.T) {
 		}
 	}
 }
+
+func TestMaterialsSortsFilesByKind(t *testing.T) {
+	var m Materials
+	for _, row := range [][2]string{
+		{"120", "main.go"}, {"30", "site/index.html"}, {"40", "README.md"}, {"9", "config.yaml"},
+		{"-", "shot.png"}, {"9000", "data/big.json"}, {"500", "package-lock.json"},
+		{"80", "node_modules/x/index.js"}, {"5", "src/{old.ts => new.ts}"}, {"7", "LICENSE"},
+	} {
+		m.addFile(row[0], row[1])
+	}
+	want := Materials{Code: 155, Docs: 40, Data: 9 + fileLineCap, Media: 1}
+	if m != want {
+		t.Errorf("got %+v, want %+v", m, want)
+	}
+}
+
+func TestSessionModeFollowsWhatTheAgentDid(t *testing.T) {
+	for _, c := range []struct {
+		tools []string
+		cmds  []string
+		want  string
+	}{
+		{[]string{"Read", "Edit", "Edit", "WebSearch"}, nil, "Building"},
+		{[]string{"WebSearch", "WebFetch", "Edit"}, nil, "Research"},
+		{[]string{"Bash", "Bash", "Edit"}, []string{"go test ./...", "npm test"}, "Testing"},
+		{[]string{"mcp__claude-in-chrome__computer"}, nil, "Testing"},
+		{[]string{"Bash"}, []string{"cat > main.go <<EOF"}, "Building"},
+		{[]string{"Read", "Grep"}, nil, "Planning"},
+	} {
+		var s session
+		for i, name := range c.tools {
+			cmd := ""
+			if i < len(c.cmds) {
+				cmd = c.cmds[i]
+			}
+			if m := toolMode(name, cmd); m >= 0 {
+				s.tools[m]++
+			}
+		}
+		if got := Modes[s.mode()]; got != c.want {
+			t.Errorf("%v: got %s, want %s", c.tools, got, c.want)
+		}
+	}
+}

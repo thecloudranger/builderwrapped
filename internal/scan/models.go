@@ -45,6 +45,7 @@ type usage struct {
 	tokens  map[string]int64
 	limits  []time.Time // moments the harness stopped at its usage limit
 	wreck   Wreckage
+	labour  labourBook
 }
 
 // harnessReaders are the coding harnesses builderwrapped understands. Adding one
@@ -58,7 +59,7 @@ var harnessReaders = []struct {
 	{"OpenCode", opencodeUsage},
 }
 
-func newUsage() usage { return usage{tokens: map[string]int64{}} }
+func newUsage() usage { return usage{tokens: map[string]int64{}, labour: newLabourBook()} }
 
 func (u usage) harness(name string) HarnessUse {
 	h := HarnessUse{Name: name, Prompts: len(u.prompts)}
@@ -108,6 +109,7 @@ func claudeUsage(o Options) (usage, Source) {
 	}
 	u.wreck = t.wreck
 	u.wreck.Vented = vented
+	u.labour = t.labour
 	u.limits = append(u.limits, t.limits...)
 	return u, src
 }
@@ -119,14 +121,18 @@ func codexUsage(o Options) (usage, Source) {
 	files, _ := filepath.Glob(filepath.Join(o.Home, ".codex", "sessions", strconv.Itoa(o.Year), "*", "*", "*.jsonl"))
 	for _, f := range files {
 		model := ""
+		var sess session
 		ok := forEachLine(f, func(line []byte) {
 			var e struct {
 				Timestamp string `json:"timestamp"`
 				Type      string `json:"type"`
 				Payload   struct {
-					Type   string `json:"type"`
-					Model  string `json:"model"`
-					Limits *struct {
+					Type      string `json:"type"`
+					Model     string `json:"model"`
+					Name      string `json:"name"`
+					Input     string `json:"input"`     // custom tools: the code or patch run
+					Arguments string `json:"arguments"` // function tools: JSON arguments
+					Limits    *struct {
 						Primary, Secondary *struct {
 							Used    float64 `json:"used_percent"`
 							ResetAt int64   `json:"resets_at"`
@@ -143,6 +149,17 @@ func codexUsage(o Options) (usage, Source) {
 			}
 			if json.Unmarshal(line, &e) != nil {
 				return
+			}
+			if t, ok := parseTS(e.Timestamp); ok {
+				sess.at(t)
+			}
+			switch e.Payload.Type {
+			case "custom_tool_call", "function_call", "local_shell_call":
+				if m := toolMode(e.Payload.Name, e.Payload.Input+e.Payload.Arguments); m >= 0 {
+					sess.tools[m]++
+				}
+			case "web_search_call":
+				sess.tools[modeResearch]++
 			}
 			switch {
 			case e.Type == "turn_context":
@@ -169,6 +186,7 @@ func codexUsage(o Options) (usage, Source) {
 		})
 		if ok {
 			src.Items++
+			u.labour.add(&sess)
 		}
 	}
 	src.Found = src.Items > 0
