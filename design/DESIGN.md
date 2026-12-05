@@ -9,22 +9,18 @@ The product is for builders, and its maker is an architect. Every poster is a sh
 - **Act 2, Plumbing**: the blueprint, white linework on cyanotype blue. Pipes, sections and a month-by-month elevation.
 - **Act 3, What exploded**: the incident report. Hi-vis orange on deep navy, with the cause written in.
 
-### The signature: the title block
-Every poster has an architect's title block in its bottom-right corner, and it holds real information:
+### The signature: the title strip
+Every poster has an architect's title strip across its full width at the bottom (the horizontal form of a title block), and it holds real information:
 
 ```
-┌──────────────────────────────┬─────────┐
-│ @handle                      │ SHEET   │
-│ Builder wrapped 2026         │ 2 of 3  │
-├──────────────┬───────────────┼─────────┤
-│ Claude Code  │ Codex         │ SCALE   │
-│ OpenCode     │               │ 1 : 1yr │
-├──────────────┴───────────────┴─────────┤
-│ rebuilt from prompt log, git, shell    │
-└────────────────────────────────────────┘
+┌──────────────────┬────────────────────┬──────────────────────┬────────┬────────┐
+│ @handle          │ Harnesses          │ Source               │ Sheet  │ Scale  │
+│ Builder wrapped  │ Claude Code, Codex │ rebuilt from prompt  │ 2 of 4 │ 1:1 yr │
+│ 2026             │ OpenCode           │ log, git and shell   │        │        │
+└──────────────────┴────────────────────┴──────────────────────┴────────┴────────┘
 ```
 
-The title block is the one memorable element. Everything around it stays quiet: no gradients for decoration, no glows, no stacks of cards.
+The title strip is the one memorable element. Everything around it stays quiet: no gradients for decoration, no glows, no stacks of cards.
 
 ## Color
 
