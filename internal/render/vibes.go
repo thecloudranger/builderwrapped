@@ -51,6 +51,19 @@ func (s *sheet) harnessMix(hs []scan.HarnessUse, top int) {
 	colW := (width - gap*(cols-1)) / cols
 	stampY := top + barH + 96
 
+	// Every callout shares one name size (the largest that fits the longest name)
+	// and one banner width, so the row reads as a set.
+	names := make([]string, cols)
+	nameSize, bannerW := 40, 0
+	for i, h := range hs[:cols] {
+		names[i] = "no model logs"
+		if m, ok := h.Top(); ok {
+			names[i] = ModelName(m.Model)
+		}
+		nameSize = min(nameSize, fitSize(names[i], colW, 40))
+		bannerW = max(bannerW, bannerWidth(h.Name))
+	}
+
 	x := float64(x0)
 	for i, h := range hs[:cols] {
 		w := float64(width) * float64(h.Prompts) / float64(max(total, 1))
@@ -71,25 +84,25 @@ func (s *sheet) harnessMix(hs []scan.HarnessUse, top int) {
 		// Callout: stamp with the harness mark, then the model name and the harness.
 		s.f(`<circle cx="%d" cy="%d" r="%d" fill="%s" stroke="%s" stroke-width="3"/>`, cx, stampY, stampR, ink.bg, s.ink)
 		s.icon(h.Name, cx, stampY, stampR, ink.fg)
-		name := "no model logs"
-		if m, ok := h.Top(); ok {
-			name = ModelName(m.Model)
-		}
 		tx := x0 + i*(colW+gap)
 		nameY := stampY + stampR + 46
-		s.text(tx, nameY, fitSize(name, colW, 40), "display", 700, name)
-		s.banner(tx, nameY+16, h.Name, ink.bg, ink.fg)
+		s.text(tx, nameY, nameSize, "display", 700, names[i])
+		s.banner(tx, nameY+16, bannerW, h.Name, ink.bg, ink.fg)
 		x += w
 	}
 	s.rect(x0, top, width, barH, "none", 3)
 }
 
-// banner is a filled tag naming a harness, in the same colors as its bar segment.
-func (s *sheet) banner(x, y int, label, bg, fg string) {
-	const size, padX, h = 21, 12, 34
-	w := len(label)*size*31/50 + 2*padX // Instrument Sans semibold: ~0.62em a character
-	s.f(`<rect x="%d" y="%d" width="%d" height="%d" fill="%s" stroke="%s" stroke-width="2"/>`, x, y, w, h, bg, s.ink)
-	s.text(x+padX, y+h/2+7, size, "body", 600, label, `fill="`+fg+`"`)
+const bannerSize, bannerH = 21, 34
+
+// bannerWidth fits label with room to spare; Instrument Sans semibold runs ~0.62em a character.
+func bannerWidth(label string) int { return len(label)*bannerSize*31/50 + 28 }
+
+// banner is a filled tag naming a harness, in the same colors as its bar segment,
+// with the label centered so both sides keep the same margin.
+func (s *sheet) banner(x, y, w int, label, bg, fg string) {
+	s.f(`<rect x="%d" y="%d" width="%d" height="%d" fill="%s" stroke="%s" stroke-width="2"/>`, x, y, w, bannerH, bg, s.ink)
+	s.text(x+w/2, y+bannerH/2+7, bannerSize, "body", 600, label, `fill="`+fg+`"`, `text-anchor="middle"`)
 }
 
 // harnessInk colors the bar segments and stamps in order: navy, yellow, chalk.
