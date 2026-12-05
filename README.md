@@ -6,9 +6,20 @@ Wrapped tools that read agent transcripts stop at 30 days, because Claude Code d
 
 **Local only.** It reads timestamps, counts and sizes, never prompt or code text, and makes no network calls.
 
+## Install
+
 ```sh
-go run github.com/thecloudranger/builderwrapped@latest scan   # summary
-go run github.com/thecloudranger/builderwrapped@latest scan --json
+brew install --cask thecloudranger/tap/builderwrapped      # macOS and Linux
+curl -fsSL https://builderwrapped.pages.dev/install.sh | sh  # macOS, Linux, Termux
+npx builderwrapped                                         # with Node 18+
+go install github.com/thecloudranger/builderwrapped@latest # with Go
 ```
+
+Then run `builderwrapped`. It reads your year, draws the story and opens it in your browser.
+`builderwrapped scan --json` prints the numbers without drawing anything.
+
+Builds cover macOS and Linux on amd64 and arm64. The Linux binaries are static, so they run
+on Android in Termux too. `install.sh` and `npx` check each download against the release's
+`checksums.txt`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Status: early. See [design/DESIGN.md](design/DESIGN.md) for the look.

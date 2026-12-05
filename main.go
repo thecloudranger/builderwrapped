@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"time"
@@ -20,7 +21,19 @@ import (
 	"github.com/thecloudranger/builderwrapped/internal/ui"
 )
 
+// version is set by the release build (-X main.version=...). A `go install ...@v0.1.0`
+// build has no ldflags, so it falls back to the module version Go recorded.
 var version = "dev"
+
+func currentVersion() string {
+	if version != "dev" {
+		return version
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		return strings.TrimPrefix(bi.Main.Version, "v")
+	}
+	return version
+}
 
 func main() {
 	args := os.Args[1:]
@@ -28,9 +41,12 @@ func main() {
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		cmd, args = args[0], args[1:]
 	}
+	if cmd == "wrap" && len(args) == 1 && (args[0] == "--version" || args[0] == "-v") {
+		cmd = "version"
+	}
 	switch cmd {
 	case "version":
-		fmt.Println("builderwrapped", version)
+		fmt.Println("builderwrapped", currentVersion())
 	case "scan":
 		scanCmd(args)
 	case "wrap":
