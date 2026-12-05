@@ -1,0 +1,62 @@
+version: 2
+
+project_name: builderwrapped
+
+before:
+  hooks:
+    - go mod tidy -diff
+
+builds:
+  - id: builderwrapped
+    main: .
+    binary: builderwrapped
+    env:
+      - CGO_ENABLED=0 # static binaries: no libc dependency, so they also run on Android (Termux)
+    flags:
+      - -trimpath
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - id: builderwrapped
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+
+checksum:
+  name_template: checksums.txt
+
+# Release notes are the version's section of CHANGELOG.md, passed with --release-notes
+# (see .github/workflows/release.yml), not a list of every commit.
+
+homebrew_casks:
+  - name: builderwrapped
+    repository:
+      owner: thecloudranger
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    # Without a tap token (local snapshots) the cask is written to dist/ but not uploaded.
+    skip_upload: '{{ if index .Env "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+    homepage: https://github.com/thecloudranger/builderwrapped
+    description: Your year as an AI builder, drawn from what's on your machine
+    license: MIT
+    binaries: [builderwrapped]
+    hooks:
+      post:
+        # The binary is not notarized; clear the download quarantine so macOS runs it.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/builderwrapped"]
+          end
+
+# Local test builds (tools/check-release.sh): `goreleaser release --snapshot`.
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot"

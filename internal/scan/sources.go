@@ -8,10 +8,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/thecloudranger/builderwrapped/internal/diag"
 )
 
 // claudePrompts reads ~/.claude/history.jsonl. Claude Code keeps this prompt log
@@ -21,7 +24,9 @@ import (
 // and whether it vents; the text itself is dropped.
 func claudePrompts(o Options) (prompts, limits []time.Time, vented int, src Source) {
 	src = Source{Name: "Claude Code prompt log"}
-	f, err := os.Open(filepath.Join(o.Home, ".claude", "history.jsonl"))
+	path := filepath.Join(o.Home, ".claude", "history.jsonl")
+	diag.Printf("claude prompt log: %s", diag.File(path))
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, nil, 0, src
 	}
@@ -29,16 +34,27 @@ func claudePrompts(o Options) (prompts, limits []time.Time, vented int, src Sour
 	src.Found = true
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 1<<20), 64<<20)
+	lines, bad, other := 0, 0, 0
+	defer func() {
+		diag.Printf("claude prompt log: %d lines, %d unreadable, %d outside %d", lines, bad, other, o.Year)
+	}()
 	for sc.Scan() {
+		lines++
 		var row struct {
 			Timestamp json.Number `json:"timestamp"`
 			Display   string      `json:"display"`
 		}
 		if json.Unmarshal(sc.Bytes(), &row) != nil {
+			bad++
 			continue
 		}
 		t, ok := parseTS(string(row.Timestamp))
-		if !ok || !inYear(t, o) {
+		if !ok {
+			bad++
+			continue
+		}
+		if !inYear(t, o) {
+			other++
 			continue
 		}
 		prompts = append(prompts, t)
@@ -48,6 +64,9 @@ func claudePrompts(o Options) (prompts, limits []time.Time, vented int, src Sour
 		if venting.MatchString(row.Display) {
 			vented++
 		}
+	}
+	if err := sc.Err(); err != nil {
+		diag.Printf("claude prompt log: stopped reading: %v", err)
 	}
 	src.Items = len(prompts)
 	span(&src, prompts, o.Loc)
@@ -120,6 +139,9 @@ func shellHistory(o Options) (shellResult, Source) {
 		}
 		res.Launches = append(res.Launches, Launch{tool, time.Unix(ts, 0)})
 	}
+	for _, p := range shellFiles(o.Home) {
+		diag.Printf("shell history: %s", diag.File(p))
+	}
 	if f, err := os.Open(filepath.Join(o.Home, ".zsh_history")); err == nil {
 		src.Found = true
 		sc := bufio.NewScanner(f)
@@ -148,6 +170,7 @@ func shellHistory(o Options) (shellResult, Source) {
 		}
 		f.Close()
 	}
+	diag.Printf("shell history: %d harness starts, %d risky commands in %d", len(res.Launches), res.Risky, o.Year)
 	src.Items = len(res.Launches)
 	ts := make([]time.Time, len(res.Launches))
 	for i, l := range res.Launches {
@@ -178,10 +201,21 @@ func gitActivity(o Options) (GitResult, Source) {
 	}
 	seen := map[string]bool{}
 	var repos []string
+	present := 0
 	for _, r := range roots {
+		if fi, err := os.Stat(r); err == nil && fi.IsDir() {
+			present++
+		}
 		findRepos(r, 3, seen, &repos)
 	}
 	global := strings.ToLower(strings.TrimSpace(gitOut(o.Home, "config", "--global", "user.email")))
+	diag.Printf("git: %d of %d repo folders exist, %d repos found, global user.email set: %v", present, len(roots), len(repos), global != "")
+	logStart := time.Now()
+	type slow struct {
+		repo string
+		took time.Duration
+	}
+	var slowest []slow
 	cutoff := time.Now().AddDate(0, 0, -30)
 	var measure []repoEmails
 	for _, repo := range repos {
@@ -196,7 +230,9 @@ func gitActivity(o Options) (GitResult, Source) {
 			emails[e] = true
 		}
 		// %H commit, %at author time, %ae author email; all branches.
+		t0 := time.Now()
 		out := gitOut(repo, "log", "--all", "--format=%H %at %ae")
+		slowest = append(slowest, slow{repo, time.Since(t0)})
 		var first, last time.Time
 		root := ""
 		mine := 0
@@ -239,7 +275,14 @@ func gitActivity(o Options) (GitResult, Source) {
 			res.Repos = append(res.Repos, RepoFact{Root: hashID(root), Started: first.In(o.Loc).Format("2006-01-02"), Alive: last.After(cutoff)})
 		}
 	}
+	sort.Slice(slowest, func(i, j int) bool { return slowest[i].took > slowest[j].took })
+	for _, s := range slowest[:min(3, len(slowest))] {
+		diag.Printf("git: slow log %s %s", diag.Repo(s.repo), s.took.Round(time.Millisecond))
+	}
+	diag.Printf("git: read %d repos in %s; %d have your commits, %d with commits in %d", len(repos), time.Since(logStart).Round(time.Millisecond), src.Items, len(measure), o.Year)
+	matStart := time.Now()
 	added := gitMaterials(measure, o)
+	diag.Printf("git: diff stats for %d repos in %s", len(measure), time.Since(matStart).Round(time.Millisecond))
 	for i := range res.Commits {
 		c := &res.Commits[i]
 		c.Materials = added[c.ID]
@@ -281,6 +324,7 @@ func gitMaterials(repos []repoEmails, o Options) map[string]Materials {
 			results[i] = map[string]Materials{}
 			mine, hash := false, ""
 			for _, line := range strings.Split(gitOut(r.repo, args...), "\n") {
+				line = strings.TrimRight(line, "\r") // Windows git can end lines with CRLF
 				if head, ok := strings.CutPrefix(line, "@"); ok {
 					hash, head, _ = strings.Cut(head, " ")
 					mine = len(r.emails) == 0 || r.emails[strings.ToLower(head)]
@@ -329,9 +373,32 @@ func findRepos(dir string, depth int, seen map[string]bool, out *[]string) {
 	}
 }
 
+// gitOut runs git in dir and returns its output. A failing `git log` is logged; `git
+// config` exits 1 when a key is unset, which is normal.
 func gitOut(dir string, args ...string) string {
 	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
-	b, _ := cmd.Output()
+	b, err := cmd.Output()
+	if err != nil && len(args) > 0 && args[0] != "config" {
+		msg := err.Error()
+		if ee, ok := err.(*exec.ExitError); ok && len(ee.Stderr) > 0 {
+			msg += ": " + strings.SplitN(strings.TrimSpace(string(ee.Stderr)), "\n", 2)[0]
+		}
+		diag.Printf("git %s failed in %s: %s", args[0], diag.Repo(dir), msg)
+	}
 	return string(b)
+}
+
+// shellFiles lists the history files builderwrapped knows about, including ones it
+// can't use (no timestamps), so a debug log shows what this machine has.
+func shellFiles(home string) []string {
+	files := []string{
+		filepath.Join(home, ".zsh_history"),
+		filepath.Join(home, ".local", "share", "fish", "fish_history"),
+		filepath.Join(home, ".bash_history"),
+	}
+	if appData := os.Getenv("APPDATA"); appData != "" {
+		files = append(files, filepath.Join(appData, "Microsoft", "Windows", "PowerShell", "PSReadLine", "ConsoleHost_history.txt"))
+	}
+	return files
 }

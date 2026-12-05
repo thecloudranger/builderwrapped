@@ -2,7 +2,8 @@ package scan
 
 import (
 	"regexp"
-	"syscall"
+
+	diskusage "github.com/thecloudranger/builderwrapped/internal/disk"
 )
 
 // Wreckage is the year's damage report: what went wrong and what was left behind.
@@ -37,9 +38,6 @@ var riskyCmd = regexp.MustCompile(`\brm\s+-[a-zA-Z]*(rf|fr)|\bgit\s+reset\s+--ha
 
 // disk reports free and total bytes on the volume holding path.
 func disk(path string) (free, total uint64) {
-	var s syscall.Statfs_t
-	if syscall.Statfs(path, &s) != nil {
-		return 0, 0
-	}
-	return s.Bavail * uint64(s.Bsize), s.Blocks * uint64(s.Bsize)
+	free, total, _ = diskusage.Usage(path)
+	return free, total
 }

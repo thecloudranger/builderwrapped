@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to builderwrapped are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and builderwrapped uses
+[Semantic Versioning](https://semver.org/).
+
+Each release lists what changed for someone running it, under Added, Changed, Fixed or
+Removed. Internal refactors and test-only changes are left out.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-05
+
+### Added
+
+- `builderwrapped` reads your year from Claude Code, Codex, OpenCode, git and your shell
+  history, then opens a story of construction-drawing sheets in your browser. It reads
+  timestamps, counts and sizes, never prompt or code text, and makes no network calls.
+- Months whose agent transcripts were deleted are rebuilt from the prompt log, git and shell
+  history, and are hatched and labelled `rebuilt` so you can tell them from `measured` ones.
+- Sheets: plumbing (prompts and commits by month), vibes (tokens and models per harness),
+  site diary (every day of the year, longest streak lit), what exploded (usage limits,
+  `rm -rf`, node_modules, "you're absolutely right"), bill of materials, sites, and a cover
+  card for X.
+- Save any sheet as PNG or MP4 in post or story size, or the whole set at once, from the
+  story page. Share links open X and LinkedIn with the text filled in.
+- `--stock` picks the paper: mixed, cyanotype, whiteprint, riso or night.
+- `--add` adds another machine's `builderwrapped-<year>.json` to this year, so a Mac and a
+  phone make one story.
+- `builderwrapped scan --json` prints the numbers without drawing anything.
+- Install with Homebrew, `curl | sh`, `go install`, or on Windows with `irm .../install.ps1 | iex`.
+- Builds for macOS, Linux (Termux too) and Windows, on amd64 and arm64.
+- `--debug` saves a log to share when something looks wrong: counts, sizes, timings and
+  errors, with your home folder, user name and repo names hidden. A failed run or crash
+  saves it without being asked.
+
+[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/thecloudranger/builderwrapped/releases/tag/v0.1.0

@@ -5,6 +5,8 @@ package scan
 import (
 	"sort"
 	"time"
+
+	"github.com/thecloudranger/builderwrapped/internal/diag"
 )
 
 // Options says where to look and which year to count.
@@ -108,6 +110,7 @@ func Run(o Options) (*Stats, error) {
 		o.Machine = MachineLabel()
 	}
 	started := time.Now()
+	diag.Printf("scan: year %d, machine %s, home %s, %d extra roots", o.Year, o.Machine, o.Home, len(o.Roots))
 	st := &Stats{Year: o.Year, GeneratedAt: started.Format(time.RFC3339), Launches: map[string]int{},
 		Ledger: &Ledger{PromptDays: map[string]int{}}}
 	defer func() { st.ReadSeconds = time.Since(started).Seconds() }()
@@ -215,13 +218,20 @@ func distinctHours(ts []time.Time) int {
 // SourceNames lists the sources in the order Run reads them.
 var SourceNames = []string{"Claude Code", "Codex", "OpenCode", "Shell history", "Git repos", "Agent token logs"}
 
+// stepName is the step Run is on, for timing it in the debug log. Run reads its sources
+// one after another, so one name at a time is enough.
+var stepName string
+
 func (o Options) start(name string) {
+	stepName = name
+	diag.Begin(name)
 	if o.OnStart != nil {
 		o.OnStart(name)
 	}
 }
 
 func (st *Stats) add(o Options, src Source) {
+	diag.Printf("source %-24s found=%-5v items=%-6d %s..%s  %s", src.Name, src.Found, src.Items, src.From, src.To, diag.End(stepName))
 	st.Sources = append(st.Sources, src)
 	if o.OnDone != nil {
 		o.OnDone(src)

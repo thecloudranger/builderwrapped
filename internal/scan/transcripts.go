@@ -3,10 +3,13 @@ package scan
 import (
 	"bytes"
 	"hash/fnv"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"time"
+
+	"github.com/thecloudranger/builderwrapped/internal/diag"
 )
 
 // transcriptFacts is what one pass over Claude Code's transcripts yields.
@@ -51,7 +54,14 @@ func readTranscripts(o Options, cacheEnd string) transcriptFacts {
 	seenLine := map[uint64]bool{} // resumed sessions copy earlier lines into a new file
 	files, _ := filepath.Glob(filepath.Join(o.Home, ".claude", "projects", "*", "*.jsonl"))
 	nested, _ := filepath.Glob(filepath.Join(o.Home, ".claude", "projects", "*", "*", "*.jsonl"))
+	t0, bytesRead := time.Now(), int64(0)
+	defer func() {
+		diag.Printf("claude transcripts: %d files (%.1f MB) in %s", len(files)+len(nested), float64(bytesRead)/(1<<20), time.Since(t0).Round(time.Millisecond))
+	}()
 	for _, path := range append(files, nested...) {
+		if fi, err := os.Stat(path); err == nil {
+			bytesRead += fi.Size()
+		}
 		var sess session // each transcript file is one session
 		forEachLine(path, func(line []byte) {
 			ts := match(reTS, line)
