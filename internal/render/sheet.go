@@ -33,6 +33,7 @@ const (
 	navy      = "#0C1838"
 	yellow    = "#FFE14D"
 	pink      = "#FF3D8B"
+	hivis     = "#FF5B14"
 )
 
 // paper is a sheet's stock: background, ink, and whether it carries the blueprint grid.
@@ -44,6 +45,7 @@ type paper struct {
 var (
 	cyanotypePaper = paper{cyanotype, chalk, true}
 	risoPaper      = paper{pink, navy, false}
+	whiteprint     = paper{chalk, navy, false}
 )
 
 // sheet is one poster being drawn. Text and lines take the paper's ink unless told otherwise.
@@ -67,10 +69,17 @@ func newSheet(id string, p paper, o Opts) *sheet {
 .body{font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
 .line{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.6s cubic-bezier(.6,0,.2,1) .2s forwards}
 .grow{transform-box:fill-box;transform-origin:left;transform:scaleX(0);animation:grow 1.1s cubic-bezier(.6,0,.2,1) calc(.2s + var(--i,0)*.12s) forwards}
+.cell{transform-box:fill-box;transform-origin:center;animation:cell .28s ease-out calc(var(--n)*4ms) both}
+.cell.s{animation:cell .28s ease-out calc(var(--n)*4ms) both,lit .35s ease-out calc(1.55s + var(--k)*12ms) both}
+.late{animation:show .4s ease-out 2.3s both}
 .wait .line,.wait .grow{animation:none}
+.wait .cell,.wait .late{animation:none;opacity:0}
 @keyframes draw{to{stroke-dashoffset:0}}
 @keyframes grow{to{transform:none}}
-@media (prefers-reduced-motion:reduce){.line,.grow{animation:none;stroke-dashoffset:0;transform:none}}
+@keyframes cell{from{opacity:0;transform:scale(.4)}}
+@keyframes lit{from{fill:transparent}}
+@keyframes show{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.line,.grow,.cell,.late{animation:none;stroke-dashoffset:0;transform:none}}
 </style>`)
 	s.f(`<defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" stroke="%s" stroke-width="3"/></pattern>`, p.ink)
 	s.f(`<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="%s" stroke-opacity=".12" stroke-width="1"/></pattern></defs>`, p.ink)

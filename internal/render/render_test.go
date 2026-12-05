@@ -23,6 +23,9 @@ func fixture() *scan.Stats {
 		Models:        13,
 		ActiveDays:    181,
 		LongestStreak: 51,
+		StreakStart:   "2026-09-26",
+		StreakEnd:     "2026-11-15",
+		Days:          map[string]int{"2026-04-07": 3, "2026-04-08": 40, "2026-06-01": 0, "2026-09-26": 12, "2026-10-10": 200, "2026-11-15": 7},
 		Harnesses: []scan.HarnessUse{
 			{Name: "Claude Code", Prompts: 7018, Models: []scan.ModelUse{{Harness: "Claude Code", Model: "claude-opus-5-5", Tokens: 156843451}}},
 			{Name: "OpenCode", Prompts: 228, Models: []scan.ModelUse{{Harness: "OpenCode", Model: "deepseek-v4.1-flash", Tokens: 24437296}}},
@@ -41,7 +44,7 @@ func fixture() *scan.Stats {
 // TestGolden pins each sheet's SVG. After an intended change, inspect the sheet and
 // run go test ./internal/render -update.
 func TestGolden(t *testing.T) {
-	for name, draw := range map[string]func(*scan.Stats, Opts) string{"vibes": Vibes, "plumbing": Plumbing} {
+	for name, draw := range map[string]func(*scan.Stats, Opts) string{"vibes": Vibes, "diary": Diary, "plumbing": Plumbing} {
 		got := draw(fixture(), Opts{Handle: "@tester"})
 		path := filepath.Join("testdata", name+".golden.svg")
 		if *update {
@@ -67,6 +70,20 @@ func TestVibesNamesTopModelPerHarness(t *testing.T) {
 		if !strings.Contains(svg, want) {
 			t.Errorf("vibes sheet missing %q", want)
 		}
+	}
+}
+
+func TestDiaryLightsTheStreak(t *testing.T) {
+	svg := Diary(fixture(), Opts{})
+	for _, want := range []string{">181</tspan> days this year.", "51 days in a row", "from Sep 26 to Nov 15", "2 of 4",
+		`class="cell s" style="--n:268;--k:0"`, // Sep 26 is day 268 and the streak's first
+		`fill-opacity="0.75"><title>Apr 8: 40`} {
+		if !strings.Contains(svg, want) {
+			t.Errorf("diary missing %q", want)
+		}
+	}
+	if n := strings.Count(svg, `class="cell`); n != 365 {
+		t.Errorf("%d day cells, want 365", n)
 	}
 }
 

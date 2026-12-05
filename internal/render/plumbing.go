@@ -103,7 +103,7 @@ func maxOf(xs []int) (m int) {
 	return
 }
 
-func abs(f float64) float64 {
+func abs[T int | float64](f T) T {
 	if f < 0 {
 		return -f
 	}

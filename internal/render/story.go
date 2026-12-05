@@ -9,7 +9,7 @@ import (
 
 // Story wraps the sheets in one offline HTML file: no network, no external assets.
 func Story(st *scan.Stats, o Opts) string {
-	pages := []string{Vibes(st, o), Plumbing(st, o)}
+	pages := []string{Vibes(st, o), Diary(st, o), Plumbing(st, o)}
 	var b strings.Builder
 	fmt.Fprintf(&b, `<!DOCTYPE html>
 <html lang="en">
