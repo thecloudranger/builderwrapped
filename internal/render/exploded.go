@@ -2,18 +2,17 @@ package render
 
 import (
 	"fmt"
+	"html"
 
 	"github.com/thecloudranger/builderwrapped/internal/scan"
 )
 
-var navyPaper = paper{navy, chalk, false}
-
 // Exploded draws sheet 4, the incident report: the disk on wrap day, what was left
-// behind, what was risky, and a site inspector's verdict worked out from the numbers.
+// behind, what went wrong, and a site inspector's verdict worked out from the numbers.
 func Exploded(st *scan.Stats, o Opts) string {
-	s := newSheet("exploded", navyPaper, o)
+	s := newSheet("exploded", o)
 	w := st.Exploded
-	h := heroText{label: "What exploded", color: hivis}
+	h := heroText{label: "What exploded", color: s.accent}
 	if w.DiskTotal > 0 {
 		h.number, h.unit = gigabytes(w.DiskFree), "GB"
 		h.caption = fmt.Sprintf("left on a %s GB disk on wrap day", gigabytes(w.DiskTotal))
@@ -23,83 +22,100 @@ func Exploded(st *scan.Stats, o Opts) string {
 	top := s.hero(h)
 	s.hazardTape(top - 20)
 
-	quiet := st.ReposStarted - st.ReposAlive
-	below := s.factGrid(top+185, []fact{
-		{fmt.Sprint(quiet), fmt.Sprintf("of %d new repos had no commits in 30 days", st.ReposStarted)},
-		{fmt.Sprint(w.RiskyCommands), "rm -rf, reset --hard and force pushes, by you and your agents"},
-		{fmt.Sprint(w.UsageLimits), "times a harness hit its usage limit"},
+	below := s.factGrid(top+160, 3, []fact{
+		{fmt.Sprint(st.ReposStarted - st.ReposAlive), fmt.Sprintf("of %d new repos quiet for 30 days", st.ReposStarted)},
+		{fmt.Sprint(w.RiskyCommands), "rm -rf, reset --hard and force pushes"},
+		{fmt.Sprint(w.UsageLimits), "usage limits hit"},
+		{fmt.Sprint(w.Vented), "prompts where you swore or vented"},
+		{fmt.Sprint(afterMidnight(st)), "prompts typed after midnight"},
 		{fmt.Sprint(w.NodeModules), "repos still carrying node_modules"},
 	})
-
-	t := verdict(st)
-	y := below + 30
-	const lead = "Site inspector's verdict:"
-	nameX := margin + len(lead)*26*42/100 + 16 // Instrument Sans: ~0.42em a character
-	s.text(margin, y, 26, "body", 400, lead, `opacity=".8"`)
-	s.text(nameX, y, 34, "display", 700, t.name, `fill="`+hivis+`"`)
-	s.text(nameX+len(t.name)*34*36/100+16, y, 26, "body", 400, t.why(st), `opacity=".8"`)
+	s.verdict(st, below+34)
 	return s.close(st, o, "shell history, git, agent logs and the disk")
 }
 
-// hazardTape lays a strip of caution tape across the sheet, slightly askew.
+// verdict writes the inspector's line, then every trade in rule order with this
+// year's in the accent, so a first-time reader sees it is one of a set.
+// Each line is one text run, so the browser spaces the parts and nothing is measured here.
+func (s *sheet) verdict(st *scan.Stats, y int) {
+	e := html.EscapeString
+	t := tradeFor(st)
+	s.f(`<text x="%d" y="%d" class="body" font-size="26"><tspan opacity=".8">Site inspector's verdict:</tspan><tspan dx="14" class="display" font-size="34" font-weight="700" fill="%s">%s</tspan><tspan dx="14" opacity=".8">%s</tspan></text>`,
+		margin, y, s.accent, e(t.name), e(t.why(st)))
+
+	s.f(`<text x="%d" y="%d" class="body" font-size="19" font-weight="600">`, margin, y+40)
+	for i, other := range trades {
+		dx, attrs := 26, `opacity=".55"`
+		if i == 0 {
+			dx = 0
+		}
+		if other.name == t.name {
+			attrs = `fill="` + s.accent + `"`
+		}
+		s.f(`<tspan dx="%d" %s>%s</tspan>`, dx, attrs, e(other.name))
+	}
+	s.WriteString(`</text>`)
+}
+
+// hazardTape lays a strip of caution tape across the sheet, slightly askew, running
+// past the frame on both sides. Caution tape is yellow and black on any stock.
 func (s *sheet) hazardTape(y int) {
 	s.f(`<defs><pattern id="tape" width="60" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="30" height="60" fill="%s"/><rect x="30" width="30" height="60" fill="%s"/></pattern></defs>`, yellow, navy)
 	// The tilt sits on a group: the unrolling animation owns the rect's own transform.
-	s.f(`<g transform="rotate(-4 %d %d)"><rect class="grow" x="-40" y="%d" width="%d" height="54" fill="url(#tape)"/></g>`, W/2, y+27, y, W+80)
+	s.f(`<g transform="rotate(-4 %d %d)"><rect class="grow" x="-40" y="%d" width="%d" height="54" fill="url(#tape)"/></g>`, s.w/2, y+27, y, s.w+80)
 }
 
-// factGrid writes figures two to a row, each with a label of up to two lines, and
+// factGrid writes figures cols to a row, each with a label of up to two lines, and
 // returns the y below the last row.
-func (s *sheet) factGrid(top int, fs []fact) (bottom int) {
-	const size, rowH = 84, 160
-	colW := (W - 2*margin) / 2
+func (s *sheet) factGrid(top, cols int, fs []fact) (bottom int) {
+	const size, labelSize, rowH = 80, 22, 150
+	colW := (W - 2*margin) / cols
 	for i, f := range fs {
-		x, y := margin+(i%2)*colW, top+(i/2)*rowH
-		s.text(x, y, size, "display", 900, f.value, `fill="`+hivis+`"`)
-		bottom = max(bottom, s.wrap(x, y+38, 24, "body", 400, f.label, colW*19/(24*10)))
+		x, y := margin+(i%cols)*colW, top+(i/cols)*rowH
+		s.text(x, y, size, "display", 900, f.value, `fill="`+s.accent+`"`)
+		bottom = max(bottom, s.wrap(x, y+36, labelSize, "body", 400, f.label, (colW-20)*19/(labelSize*10)))
 	}
 	return bottom
 }
 
-// trade is a builder's role on site, chosen by the first rule the year matches.
+// trade is a builder's role on site. The year gets the first trade whose rule it fits;
+// rule says the same thing in words, for the receipt.
 type trade struct {
-	name string
-	fits func(*scan.Stats) bool
-	why  func(*scan.Stats) string
+	name, rule string
+	fits       func(*scan.Stats) bool
+	why        func(*scan.Stats) string
 }
 
 var trades = []trade{
-	{"Demolition crew",
+	{"Demolition crew", "40 or more rm -rf, reset --hard or force pushes",
 		func(st *scan.Stats) bool { return st.Exploded.RiskyCommands >= 40 },
-		func(st *scan.Stats) string {
-			return fmt.Sprintf("for %d teardowns", st.Exploded.RiskyCommands)
-		}},
-	{"Scaffolder",
+		func(st *scan.Stats) string { return fmt.Sprintf("for %d teardowns", st.Exploded.RiskyCommands) }},
+	{"Scaffolder", "20 or more new repos, most of them quiet for a month",
 		func(st *scan.Stats) bool {
 			return st.ReposStarted >= 20 && (st.ReposStarted-st.ReposAlive)*10 >= st.ReposStarted*6
 		},
 		func(st *scan.Stats) string { return "for raising more frames than it finished" }},
-	{"Night-shift welder",
+	{"Night-shift welder", "40% or more of prompts between 10pm and 4am",
 		func(st *scan.Stats) bool { return nightShare(st) >= .4 },
 		func(st *scan.Stats) string {
 			return fmt.Sprintf("for %.0f%% of prompts after 10pm", nightShare(st)*100)
 		}},
-	{"Site foreman",
+	{"Site foreman", "3 or more coding harnesses",
 		func(st *scan.Stats) bool { return len(st.Harnesses) >= 3 },
 		func(st *scan.Stats) string {
 			return fmt.Sprintf("for running %d harnesses on one site", len(st.Harnesses))
 		}},
-	{"Bricklayer",
+	{"Bricklayer", "a streak of 30 days or more",
 		func(st *scan.Stats) bool { return st.LongestStreak >= 30 },
 		func(st *scan.Stats) string {
 			return fmt.Sprintf("for a course a day, %d days straight", st.LongestStreak)
 		}},
-	{"Apprentice",
+	{"Apprentice", "everyone else: the first year on site",
 		func(*scan.Stats) bool { return true },
 		func(*scan.Stats) string { return "for a first year on site" }},
 }
 
-func verdict(st *scan.Stats) trade {
+func tradeFor(st *scan.Stats) trade {
 	for _, t := range trades {
 		if t.fits(st) {
 			return t
@@ -121,6 +137,14 @@ func nightShare(st *scan.Stats) float64 {
 		return 0
 	}
 	return float64(night) / float64(all)
+}
+
+// afterMidnight counts prompts typed between midnight and 4am.
+func afterMidnight(st *scan.Stats) (n int) {
+	for _, c := range st.HourCounts[:4] {
+		n += c
+	}
+	return n
 }
 
 // gigabytes writes a byte count in decimal GB the way disks are sold: 1 decimal under 100.

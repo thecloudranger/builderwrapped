@@ -63,11 +63,20 @@ func readTranscripts(o Options, cacheEnd string) transcriptFacts {
 					return
 				}
 				seenLine[h.Sum64()] = true
-				for _, m := range reText.FindAllSubmatch(line, -1) { // what the agent said, not code it wrote
+				// Count the phrase anywhere in the reply, and note how much of it was in
+				// commands, files and thinking rather than said to you.
+				said := 0
+				for _, m := range reText.FindAllSubmatch(line, -1) {
 					for _, phrase := range agreed {
-						f.wreck.AbsolutelyRight += bytes.Count(m[1], phrase)
+						said += bytes.Count(m[1], phrase)
 					}
 				}
+				for _, phrase := range agreed {
+					n := bytes.Count(line, phrase)
+					f.wreck.AbsolutelyRight += n
+					f.wreck.RightInWork += n
+				}
+				f.wreck.RightInWork -= said
 				for _, m := range reBash.FindAllSubmatch(line, -1) {
 					if riskyCmd.Match(m[1]) {
 						f.wreck.RiskyCommands++

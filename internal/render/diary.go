@@ -11,7 +11,7 @@ import (
 // Diary draws sheet 2: every day of the year as a cell, darker for busier days, with
 // the longest streak lit in hi-vis and called out underneath.
 func Diary(st *scan.Stats, o Opts) string {
-	s := newSheet("diary", whiteprint, o)
+	s := newSheet("diary", o)
 	s.text(margin, 160, 45, "display", 700, "Site diary")
 	if st.ActiveDays > 0 {
 		s.text(margin, 275, 100, "display", 700, "You built on")
@@ -60,7 +60,7 @@ func (s *sheet) calendar(st *scan.Stats, y int) (streakEnd [2]int) {
 			case inStreak(st, key):
 				k := int(d.Sub(mustDate(st.StreakStart)).Hours() / 24)
 				s.f(`<rect class="cell s" style="--n:%d;--k:%d" x="%d" y="%d" width="%d" height="%d" fill="%s"><title>%s</title></rect>`,
-					index, k, cx, cy, cell, cell, hivis, html.EscapeString(title))
+					index, k, cx, cy, cell, cell, s.accent, html.EscapeString(title))
 				if key == st.StreakEnd {
 					streakEnd = [2]int{cx + cell/2, cy + cell}
 				}
@@ -93,7 +93,7 @@ func shade(n int) float64 {
 func (s *sheet) streak(st *scan.Stats, from [2]int) {
 	const y = 1035
 	headline := fmt.Sprintf("%d days in a row", st.LongestStreak)
-	s.text(margin, y, 64, "display late", 700, headline, `fill="`+hivis+`"`)
+	s.text(margin, y, 64, "display late", 700, headline, `fill="`+s.accent+`"`)
 	s.text(margin, y+40, 28, "body late", 400,
 		fmt.Sprintf("from %s to %s", mustDate(st.StreakStart).Format("Jan 2"), mustDate(st.StreakEnd).Format("Jan 2")))
 	if from == [2]int{} {
@@ -103,8 +103,8 @@ func (s *sheet) streak(st *scan.Stats, from [2]int) {
 	midY := y - 22
 	length := (midY - from[1]) + abs(from[0]-textEnd)
 	s.f(`<path class="line" style="--len:%d;animation-delay:2.2s" d="M%d %dV%dH%d" fill="none" stroke="%s" stroke-width="3"/>`,
-		length+1, from[0], from[1], midY, textEnd, hivis)
-	s.f(`<circle class="late" style="animation-delay:2.2s" cx="%d" cy="%d" r="6" fill="%s"/>`, from[0], from[1], hivis)
+		length+1, from[0], from[1], midY, textEnd, s.accent)
+	s.f(`<circle class="late" style="animation-delay:2.2s" cx="%d" cy="%d" r="6" fill="%s"/>`, from[0], from[1], s.accent)
 }
 
 func inStreak(st *scan.Stats, day string) bool {

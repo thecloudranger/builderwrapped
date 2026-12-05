@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -100,6 +101,7 @@ func wrapCmd(args []string) {
 	noOpen := fs.Bool("no-open", false, "don't open the story in a browser")
 	handle := fs.String("handle", "", "name on the title strip (default: your GitHub user from git config)")
 	plain := fs.Bool("plain", false, "plain text output, no colors or animation")
+	stock := fs.String("stock", "mixed", "paper for the sheets: "+strings.Join(render.Stocks(), ", "))
 	fs.Parse(args)
 
 	o := c.options()
@@ -121,7 +123,10 @@ func wrapCmd(args []string) {
 		os.Exit(1)
 	}
 
-	ro := render.Opts{Handle: *handle}
+	if !slices.Contains(render.Stocks(), *stock) {
+		fail(fmt.Errorf("unknown stock %q: pick one of %s", *stock, strings.Join(render.Stocks(), ", ")))
+	}
+	ro := render.Opts{Handle: *handle, Stock: *stock}
 	if ro.Handle == "" {
 		ro.Handle = defaultHandle()
 	}
@@ -134,6 +139,15 @@ func wrapCmd(args []string) {
 		path := filepath.Join(outDir, fmt.Sprintf("builderwrapped-%d.html", st.Year))
 		if err := os.WriteFile(path, []byte(render.Story(st, ro)), 0o644); err != nil {
 			return nil, "", err
+		}
+		svgDir := filepath.Join(outDir, fmt.Sprintf("builderwrapped-%d", st.Year))
+		if err := os.MkdirAll(svgDir, 0o755); err != nil {
+			return nil, "", err
+		}
+		for name, svg := range render.Files(st, ro) {
+			if err := os.WriteFile(filepath.Join(svgDir, name), []byte(svg), 0o644); err != nil {
+				return nil, "", err
+			}
 		}
 		return st, path, nil
 	}

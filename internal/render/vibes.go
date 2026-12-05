@@ -14,7 +14,7 @@ import (
 // Vibes draws sheet 1: prompts across harnesses, how they split, and the model each
 // harness leaned on most.
 func Vibes(st *scan.Stats, o Opts) string {
-	s := newSheet("vibes", risoPaper, o)
+	s := newSheet("vibes", o)
 	hs := byPrompts(st.Harnesses)
 	caption := "prompts typed this year"
 	switch len(hs) {
@@ -23,7 +23,7 @@ func Vibes(st *scan.Stats, o Opts) string {
 	case 2, 3, 4, 5, 6:
 		caption = fmt.Sprintf("prompts across %d coding harnesses", len(hs))
 	}
-	top := s.hero(heroText{label: "The vibes", number: commaInt(st.Prompts), caption: caption, overprint: yellow})
+	top := s.hero(heroText{label: "The vibes", number: commaInt(st.Prompts), caption: caption, overprint: s.accent})
 
 	if len(hs) > 0 {
 		s.harnessMix(hs, top)
@@ -32,7 +32,7 @@ func Vibes(st *scan.Stats, o Opts) string {
 		fact{fmt.Sprint(st.Models), "models used"},
 		fact{short(st.Tokens), "tokens in and out"},
 		fact{fmt.Sprintf("%d days", st.LongestStreak), "longest streak"},
-		fact{fmt.Sprintf("×%d", st.Exploded.AbsolutelyRight), `"you're absolutely right"`},
+		fact{fmt.Sprintf("×%d", st.Exploded.AbsolutelyRight), `"you're absolutely right"`}, // the receipt splits said from written
 	)
 	return s.close(st, o, "prompt log, token logs and shell history")
 }
@@ -67,7 +67,8 @@ func (s *sheet) harnessMix(hs []scan.HarnessUse, top int) {
 	x := float64(x0)
 	for i, h := range hs[:cols] {
 		w := float64(width) * float64(h.Prompts) / float64(max(total, 1))
-		ink := harnessInk[i%len(harnessInk)]
+		tone := s.tones[i%len(s.tones)]
+		ink := struct{ bg, fg string }{tone, s.on(tone)}
 		s.f(`<rect class="grow" style="--i:%d" x="%.1f" y="%d" width="%.1f" height="%d" fill="%s"><title>%s: %s prompts</title></rect>`,
 			i, x, top, w, barH, ink.bg, h.Name, commaInt(h.Prompts))
 		if w > 170 {
@@ -104,9 +105,6 @@ func (s *sheet) banner(x, y, w int, label, bg, fg string) {
 	s.f(`<rect x="%d" y="%d" width="%d" height="%d" fill="%s" stroke="%s" stroke-width="2"/>`, x, y, w, bannerH, bg, s.ink)
 	s.text(x+w/2, y+bannerH/2+7, bannerSize, "body", 600, label, `fill="`+fg+`"`, `text-anchor="middle"`)
 }
-
-// harnessInk colors the bar segments and stamps in order: navy, yellow, chalk.
-var harnessInk = []struct{ bg, fg string }{{navy, pink}, {yellow, navy}, {chalk, navy}, {pink, navy}}
 
 func byPrompts(hs []scan.HarnessUse) []scan.HarnessUse {
 	out := append([]scan.HarnessUse(nil), hs...)

@@ -15,12 +15,13 @@ import (
 // claudePrompts reads ~/.claude/history.jsonl. Claude Code keeps this prompt log
 // even after it deletes old transcripts, so it reaches further back than projects/.
 // Only timestamps are kept. The one thing read from a prompt is whether it is the
-// /rate-limit-options command, which Claude Code offers when a usage limit is hit.
-func claudePrompts(o Options) (prompts, limits []time.Time, src Source) {
+// /rate-limit-options command, which Claude Code offers when a usage limit is hit,
+// and whether it vents; the text itself is dropped.
+func claudePrompts(o Options) (prompts, limits []time.Time, vented int, src Source) {
 	src = Source{Name: "Claude Code prompt log"}
 	f, err := os.Open(filepath.Join(o.Home, ".claude", "history.jsonl"))
 	if err != nil {
-		return nil, nil, src
+		return nil, nil, 0, src
 	}
 	defer f.Close()
 	src.Found = true
@@ -42,10 +43,13 @@ func claudePrompts(o Options) (prompts, limits []time.Time, src Source) {
 		if strings.HasPrefix(row.Display, "/rate-limit-options") {
 			limits = append(limits, t)
 		}
+		if venting.MatchString(row.Display) {
+			vented++
+		}
 	}
 	src.Items = len(prompts)
 	span(&src, prompts, o.Loc)
-	return prompts, limits, src
+	return prompts, limits, vented, src
 }
 
 // parseTS accepts epoch seconds, epoch milliseconds or RFC 3339.

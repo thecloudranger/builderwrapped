@@ -12,6 +12,7 @@ import (
 // Opts are the presentation choices that are not in the stats.
 type Opts struct {
 	Handle string // shown in the title strip, e.g. "@_cloudranger"
+	Stock  string // paper for every sheet, one of Stocks(); "" or "mixed" gives each sheet its own
 	// EmbedFonts inlines the fonts into each SVG, for sheets used on their own
 	// (README, wall). The story inlines them once in its <head> instead.
 	EmbedFonts bool
@@ -35,31 +36,63 @@ const (
 	hivis     = "#FF5B14"
 )
 
-// paper is a sheet's stock: background, ink, and whether it carries the blueprint grid.
+// paper is a sheet's stock: background, ink, one loud accent, tones for a series
+// (the harness bars), whether it is dark, and whether it carries the blueprint grid.
 type paper struct {
-	bg, ink string
-	grid    bool
+	bg, ink, accent string
+	tones           [4]string
+	dark, grid      bool
 }
 
-var (
-	cyanotypePaper = paper{cyanotype, chalk, true}
-	risoPaper      = paper{pink, navy, false}
-	whiteprint     = paper{chalk, navy, false}
-)
+var stocks = map[string]paper{
+	"cyanotype":  {cyanotype, chalk, yellow, [4]string{chalk, yellow, pink, navy}, true, true},
+	"whiteprint": {chalk, navy, hivis, [4]string{navy, hivis, yellow, cyanotype}, false, false},
+	"riso":       {pink, navy, yellow, [4]string{navy, yellow, chalk, cyanotype}, false, false},
+	"night":      {navy, chalk, hivis, [4]string{chalk, hivis, yellow, pink}, true, false},
+}
+
+// mixedStock is the default set: each sheet on the stock that suits it.
+var mixedStock = map[string]string{"cover": "cyanotype", "vibes": "riso", "diary": "whiteprint", "plumbing": "cyanotype", "exploded": "night"}
+
+// Stocks lists the paper choices, the default first.
+func Stocks() []string { return []string{"mixed", "cyanotype", "whiteprint", "riso", "night"} }
+
+func (o Opts) paper(id string) paper {
+	if p, ok := stocks[o.Stock]; ok {
+		return p
+	}
+	return stocks[mixedStock[id]]
+}
+
+// on is the color that reads on top of a tone: the paper itself on a light stock, chalk on a dark one.
+func (p paper) on(tone string) string {
+	if tone == navy || tone == cyanotype {
+		if p.dark {
+			return chalk
+		}
+		return p.bg
+	}
+	return navy
+}
 
 // sheet is one poster being drawn. Text and lines take the paper's ink unless told otherwise.
 type sheet struct {
 	strings.Builder
 	paper
-	id string
+	id   string
+	w, h int
 }
 
-// newSheet opens the SVG with the shared styles and defs, the paper and the drawing frame.
+// newSheet opens a portrait sheet; see newSheetSized.
+func newSheet(id string, o Opts) *sheet { return newSheetSized(id, o, W, H) }
+
+// newSheetSized opens the SVG with the shared styles and defs, the paper and the drawing frame.
 // The animation classes run by default, so a sheet animates on its own (in a README);
 // the story adds class "wait" and removes it when the sheet scrolls into view.
-func newSheet(id string, p paper, o Opts) *sheet {
-	s := &sheet{paper: p, id: id}
-	s.f(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" class="sheet sheet-%s" role="img" aria-label="builderwrapped: %s">`, W, H, W, H, id, id)
+func newSheetSized(id string, o Opts, w, h int) *sheet {
+	p := o.paper(id)
+	s := &sheet{paper: p, id: id, w: w, h: h}
+	s.f(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" class="sheet sheet-%s" role="img" aria-label="builderwrapped: %s">`, w, h, w, h, id, id)
 	s.WriteString("<style>\n")
 	if o.EmbedFonts {
 		s.WriteString(FontFaceCSS())
@@ -83,13 +116,13 @@ func newSheet(id string, p paper, o Opts) *sheet {
 </style>`)
 	s.f(`<defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" stroke="%s" stroke-width="3"/></pattern>`, p.ink)
 	s.f(`<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="%s" stroke-opacity=".12" stroke-width="1"/></pattern></defs>`, p.ink)
-	s.f(`<rect width="%d" height="%d" fill="%s"/>`, W, H, p.bg)
+	s.f(`<rect width="%d" height="%d" fill="%s"/>`, w, h, p.bg)
 	if p.grid {
-		s.f(`<rect width="%d" height="%d" fill="url(#grid)"/>`, W, H)
+		s.f(`<rect width="%d" height="%d" fill="url(#grid)"/>`, w, h)
 	}
 	s.f(`<g fill="%s" stroke="none">`, p.ink)
-	s.rect(frame, frame, W-2*frame, H-2*frame, "none", 2)
-	for _, c := range [][2]int{{31, 31}, {W - 31, 31}, {31, H - 31}, {W - 31, H - 31}} {
+	s.rect(frame, frame, w-2*frame, h-2*frame, "none", 2)
+	for _, c := range [][2]int{{31, 31}, {w - 31, 31}, {31, h - 31}, {w - 31, h - 31}} {
 		s.f(`<path d="M%d %dv32M%d %dh32" stroke="%s" stroke-width="2"/>`, c[0], c[1]-16, c[0]-16, c[1], p.ink)
 	}
 	return s
@@ -148,8 +181,12 @@ func (s *sheet) hero(h heroText) (contentTop int) {
 	}
 	switch {
 	case h.overprint != "":
+		blend := "multiply" // ink darkens the accent on light paper, lightens it on dark
+		if s.dark {
+			blend = "screen"
+		}
 		number(margin+5, numberY+9, `fill="`+h.overprint+`"`)
-		number(margin-6, numberY, `style="mix-blend-mode:multiply"`)
+		number(margin-6, numberY, `style="mix-blend-mode:`+blend+`"`)
 	case h.color != "":
 		number(margin-6, numberY, `fill="`+h.color+`"`)
 	default:
@@ -176,8 +213,8 @@ func (s *sheet) facts(fs ...fact) {
 
 // close draws the title strip, the signature element of every sheet, and ends the SVG.
 func (s *sheet) close(st *scan.Stats, o Opts, source string) string {
-	y0 := H - frame - stripH
-	x0, x1 := frame, W-frame
+	y0 := s.h - frame - stripH
+	x0, x1 := frame, s.w-frame
 	ratios := []float64{1.45, 1.55, 1.8, .75, .75}
 	var total float64
 	for _, r := range ratios {
@@ -190,7 +227,7 @@ func (s *sheet) close(st *scan.Stats, o Opts, source string) string {
 		cols[i] = int(x)
 		x += r / total * float64(x1-x0)
 		if i < len(ratios)-1 {
-			s.line(int(x), y0, int(x), H-frame, 2)
+			s.line(int(x), y0, int(x), s.h-frame, 2)
 		}
 	}
 	const pad = 18
@@ -201,8 +238,12 @@ func (s *sheet) close(st *scan.Stats, o Opts, source string) string {
 	}
 	s.text(cols[0]+pad, mid+4, 38, "display", 700, handle)
 	s.text(cols[0]+pad, mid+34, 20, "body", 400, fmt.Sprintf("Builder wrapped %d", st.Year))
+	harnesses := harnessList(st)
+	if len(harnesses) > 24 && s.w > W { // the wide card has room for one line only
+		harnesses = fmt.Sprintf("%d harnesses", len(st.Harnesses))
+	}
 	for i, col := range []struct{ key, value string }{
-		{"Harnesses", harnessList(st)},
+		{"Harnesses", harnesses},
 		{"Source", source},
 		{"Sheet", fmt.Sprintf("%d of %d", sheetNumber(s.id), len(pages()))},
 		{"Scale", "1 : 1 yr"},

@@ -81,7 +81,7 @@ func (u usage) harness(name string) HarnessUse {
 // its stats cache, which keeps daily totals after the transcripts are deleted.
 func claudeUsage(o Options) (usage, Source) {
 	u := newUsage()
-	prompts, limits, src := claudePrompts(o)
+	prompts, limits, vented, src := claudePrompts(o)
 	u.prompts, u.limits = prompts, limits
 	var cache struct {
 		DailyModelTokens []struct {
@@ -107,6 +107,7 @@ func claudeUsage(o Options) (usage, Source) {
 		u.tokens[m] += n
 	}
 	u.wreck = t.wreck
+	u.wreck.Vented = vented
 	u.limits = append(u.limits, t.limits...)
 	return u, src
 }
@@ -172,7 +173,22 @@ func codexUsage(o Options) (usage, Source) {
 	}
 	src.Found = src.Items > 0
 	span(&src, u.prompts, o.Loc)
+	u.wreck.Vented = codexVented(o)
 	return u, src
+}
+
+// codexVented counts the prompts in Codex's prompt log that vent. Text is matched and dropped.
+func codexVented(o Options) (n int) {
+	forEachLine(filepath.Join(o.Home, ".codex", "history.jsonl"), func(line []byte) {
+		var row struct {
+			TS   int64  `json:"ts"`
+			Text string `json:"text"`
+		}
+		if json.Unmarshal(line, &row) == nil && inYear(time.Unix(row.TS, 0), o) && venting.MatchString(row.Text) {
+			n++
+		}
+	})
+	return n
 }
 
 // opencodeUsage asks OpenCode's SQLite database for prompt times and tokens per model,

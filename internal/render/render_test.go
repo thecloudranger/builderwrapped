@@ -27,7 +27,7 @@ func fixture() *scan.Stats {
 		StreakEnd:     "2026-11-15",
 		Days:          map[string]int{"2026-04-07": 3, "2026-04-08": 40, "2026-06-01": 0, "2026-09-26": 12, "2026-10-10": 200, "2026-11-15": 7},
 		ReposAlive:    23,
-		Exploded:      scan.Wreckage{DiskFree: 6.9e9, DiskTotal: 494e9, RiskyCommands: 464, UsageLimits: 2, NodeModules: 15, AbsolutelyRight: 25},
+		Exploded:      scan.Wreckage{DiskFree: 6.9e9, DiskTotal: 494e9, RiskyCommands: 464, UsageLimits: 2, NodeModules: 15, AbsolutelyRight: 25, RightInWork: 21, Vented: 123},
 		Harnesses: []scan.HarnessUse{
 			{Name: "Claude Code", Prompts: 7018, Models: []scan.ModelUse{{Harness: "Claude Code", Model: "claude-opus-5-5", Tokens: 156843451}}},
 			{Name: "OpenCode", Prompts: 228, Models: []scan.ModelUse{{Harness: "OpenCode", Model: "deepseek-v4.1-flash", Tokens: 24437296}}},
@@ -46,7 +46,7 @@ func fixture() *scan.Stats {
 // TestGolden pins each sheet's SVG. After an intended change, inspect the sheet and
 // run go test ./internal/render -update.
 func TestGolden(t *testing.T) {
-	for name, draw := range map[string]func(*scan.Stats, Opts) string{"vibes": Vibes, "diary": Diary, "plumbing": Plumbing, "exploded": Exploded} {
+	for name, draw := range map[string]func(*scan.Stats, Opts) string{"vibes": Vibes, "diary": Diary, "plumbing": Plumbing, "exploded": Exploded, "cover": Cover} {
 		got := draw(fixture(), Opts{Handle: "@tester"})
 		path := filepath.Join("testdata", name+".golden.svg")
 		if *update {
@@ -91,7 +91,7 @@ func TestDiaryLightsTheStreak(t *testing.T) {
 
 func TestExplodedReportsWreckage(t *testing.T) {
 	svg := Exploded(fixture(), Opts{})
-	for _, want := range []string{">6.9<tspan", ">GB</tspan>", "left on a 494 GB disk on wrap day", ">59<", "of 82 new repos", ">464<", "Demolition crew", "4 of 4"} {
+	for _, want := range []string{">6.9<tspan", ">GB</tspan>", "left on a 494 GB disk on wrap day", ">59<", "of 82 new repos", ">464<", "Demolition crew", "Scaffolder", "123", "4 of 4"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("exploded sheet missing %q", want)
 		}
@@ -101,12 +101,12 @@ func TestExplodedReportsWreckage(t *testing.T) {
 func TestVerdictTakesFirstMatchingTrade(t *testing.T) {
 	st := fixture()
 	st.Exploded.RiskyCommands = 0
-	st.ReposStarted, st.ReposAlive = 10, 9              // not a scaffolder
-	if got := verdict(st).name; got != "Site foreman" { // three harnesses
+	st.ReposStarted, st.ReposAlive = 10, 9               // not a scaffolder
+	if got := tradeFor(st).name; got != "Site foreman" { // three harnesses
 		t.Errorf("verdict = %q, want Site foreman", got)
 	}
 	st.Harnesses = st.Harnesses[:1]
-	if got := verdict(st).name; got != "Bricklayer" { // 51-day streak
+	if got := tradeFor(st).name; got != "Bricklayer" { // 51-day streak
 		t.Errorf("verdict = %q, want Bricklayer", got)
 	}
 }
@@ -156,5 +156,40 @@ func TestStoryIsOffline(t *testing.T) {
 	}
 	if !strings.Contains(html, `class="wait sheet sheet-plumbing"`) {
 		t.Error("story should hold the animation until the sheet is in view")
+	}
+}
+
+func TestEveryStockDrawsEverySheet(t *testing.T) {
+	st := fixture()
+	for _, stock := range Stocks() {
+		for name, svg := range Files(st, Opts{Stock: stock}) {
+			if err := xml.Unmarshal([]byte(svg), new(struct{})); err != nil {
+				t.Errorf("%s on %s is not well-formed: %v", name, stock, err)
+			}
+		}
+	}
+	// One stock recolors every sheet: on night, each sheet's paper is navy.
+	for name, svg := range Files(st, Opts{Stock: "night"}) {
+		if !strings.Contains(svg, `fill="`+navy+`"/>`) {
+			t.Errorf("%s on night stock has no navy paper", name)
+		}
+	}
+}
+
+func TestReceiptExplainsTradesAndCounts(t *testing.T) {
+	story := Story(fixture(), Opts{})
+	for _, want := range []string{"How the site inspector picks your trade", `<tr class="yours"><td>Demolition crew`, "also fits", "4 said to you, 21 inside commands", "Venting", "123 prompts"} {
+		if !strings.Contains(story, want) {
+			t.Errorf("receipt missing %q", want)
+		}
+	}
+}
+
+func TestCoverIsSheetZero(t *testing.T) {
+	svg := Cover(fixture(), Opts{})
+	for _, want := range []string{`viewBox="0 0 1200 675"`, "0 of 4", "builderwrapped.com", "Builder wrapped 2026"} {
+		if !strings.Contains(svg, want) {
+			t.Errorf("cover missing %q", want)
+		}
 	}
 }
