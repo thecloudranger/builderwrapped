@@ -132,8 +132,9 @@ func Story(st *scan.Stats, o Opts) string {
 <header><b>builderwrapped</b><span>%[6]s</span></header>
 <nav class="bar" aria-label="Save and share">
   <span class="group" role="group" aria-label="Export size">Size <button data-size="post" aria-pressed="true">Post</button><button data-size="story" aria-pressed="false">Story 9:16</button></span>
+  <span class="group" role="group" aria-label="The whole set">Whole set <button data-act="set-video">Video of the set</button><button data-act="set-pdf">LinkedIn carousel</button><button data-act="set-x">4 images for X</button></span>
   <span class="group">%[7]s</span>
-  <span class="hint">Save a sheet, then attach it to your post. Nothing posts by itself.</span>
+  <span class="hint">Save a sheet or the set, then attach it to your post. Nothing posts by itself.</span>
 </nav>
 <main data-year="%[1]d" data-paper="%[3]s" data-ink="%[4]s" data-site="builderwrapped.com" data-post="%[8]s">
 `, st.Year, FontFaceCSS(), navy, chalk, hivis, html.EscapeString(Receipt(st)), shareLinks(st), html.EscapeString(PostText(st)))
