@@ -211,3 +211,24 @@ func TestBillOfMaterialsListsMaterialsAndLabour(t *testing.T) {
 		}
 	}
 }
+
+func TestSitesAppearsOnlyForSeveralMachines(t *testing.T) {
+	st := fixture()
+	if strings.Contains(Story(st, Opts{}), "sheet-sites") {
+		t.Error("one machine should get no sites sheet")
+	}
+	st.Machines = []scan.Machine{
+		{Label: "Mac", Prompts: 7000, Commits: 2000, Repos: 80, Harnesses: []string{"Claude Code", "Codex"}},
+		{Label: "Android (Termux)", Prompts: 385, Commits: 152, Repos: 6, Harnesses: []string{"Claude Code"}},
+	}
+	st.SharedCommits = 40
+	svg := Sites(st, Opts{})
+	for _, want := range []string{">2<", "machines, one builder", "Android (Termux)", ">7,000<", ">152<", "6 repos", "40 commits", "5 of 6"} {
+		if !strings.Contains(svg, want) {
+			t.Errorf("sites sheet missing %q", want)
+		}
+	}
+	if !strings.Contains(Exploded(st, Opts{}), "6 of 6") {
+		t.Error("what exploded should be the last of six with a sites sheet")
+	}
+}

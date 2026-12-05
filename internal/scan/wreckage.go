@@ -9,6 +9,7 @@ import (
 type Wreckage struct {
 	DiskFree        uint64 `json:"disk_free_bytes"`  // on the home volume, on wrap day
 	DiskTotal       uint64 `json:"disk_total_bytes"` //
+	DiskMachine     string `json:"disk_machine"`     // whose disk, when several machines are merged
 	RiskyCommands   int    `json:"risky_commands"`   // rm -rf, git reset --hard, force pushes: typed or run by agents
 	UsageLimits     int    `json:"usage_limits"`     // times a harness stopped at its usage limit
 	NodeModules     int    `json:"node_modules"`     // repos still carrying a node_modules folder

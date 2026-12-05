@@ -52,7 +52,7 @@ var stocks = map[string]paper{
 }
 
 // mixedStock is the default set: each sheet on the stock that suits it.
-var mixedStock = map[string]string{"cover": "cyanotype", "vibes": "riso", "diary": "whiteprint", "plumbing": "cyanotype", "bom": "whiteprint", "exploded": "night"}
+var mixedStock = map[string]string{"cover": "cyanotype", "vibes": "riso", "diary": "whiteprint", "plumbing": "cyanotype", "bom": "whiteprint", "sites": "riso", "exploded": "night"}
 
 // Stocks lists the paper choices, the default first.
 func Stocks() []string { return []string{"mixed", "cyanotype", "whiteprint", "riso", "night"} }
@@ -247,7 +247,7 @@ func (s *sheet) close(st *scan.Stats, o Opts, source string) string {
 	for i, col := range []struct{ key, value string }{
 		{"Harnesses", harnesses},
 		{"Source", source},
-		{"Sheet", fmt.Sprintf("%d of %d", sheetNumber(s.id), len(pages()))},
+		{"Sheet", sheetLabel(st, s.id)},
 		{"Scale", "1 : 1 yr"},
 	} {
 		c := cols[i+1] + pad
@@ -261,6 +261,11 @@ func (s *sheet) close(st *scan.Stats, o Opts, source string) string {
 	}
 	s.WriteString(`</g></svg>`)
 	return s.String()
+}
+
+func sheetLabel(st *scan.Stats, id string) string {
+	n, of := sheetNumber(st, id)
+	return fmt.Sprintf("%d of %d", n, of)
 }
 
 func harnessList(st *scan.Stats) string {

@@ -9,10 +9,11 @@ import (
 
 // Options says where to look and which year to count.
 type Options struct {
-	Home  string   // home directory to scan (tests point this at testdata)
-	Year  int      // calendar year to count
-	Roots []string // extra folders that hold git repos; defaults are added under Home
-	Loc   *time.Location
+	Machine string   // label for this computer; MachineLabel() when empty
+	Home    string   // home directory to scan (tests point this at testdata)
+	Year    int      // calendar year to count
+	Roots   []string // extra folders that hold git repos; defaults are added under Home
+	Loc     *time.Location
 
 	// Progress hooks for the terminal UI; both may be nil.
 	OnStart func(source string)
@@ -77,6 +78,10 @@ type Stats struct {
 	Materials Materials `json:"materials"` // what the year's commits added
 	Labour    []Labour  `json:"labour"`    // agent sessions by what they mostly did, in Modes order
 
+	Machines      []Machine `json:"machines"`       // one per computer the year was read from
+	SharedCommits int       `json:"shared_commits"` // commits seen on more than one machine, counted once
+	Ledger        *Ledger   `json:"ledger"`         // what a merge needs; see Ledger
+
 	Harnesses []HarnessUse `json:"harnesses"` // in reading order
 	Tokens    int64        `json:"tokens"`    // fresh input + output, all harnesses
 	Models    int          `json:"models"`    // distinct harness/model pairs
@@ -99,8 +104,12 @@ func Run(o Options) (*Stats, error) {
 	if o.Loc == nil {
 		o.Loc = time.Local
 	}
+	if o.Machine == "" {
+		o.Machine = MachineLabel()
+	}
 	started := time.Now()
-	st := &Stats{Year: o.Year, GeneratedAt: started.Format(time.RFC3339), Launches: map[string]int{}}
+	st := &Stats{Year: o.Year, GeneratedAt: started.Format(time.RFC3339), Launches: map[string]int{},
+		Ledger: &Ledger{PromptDays: map[string]int{}}}
 	defer func() { st.ReadSeconds = time.Since(started).Seconds() }()
 	months := map[string]*Month{}
 	month := func(t time.Time) *Month {
@@ -112,8 +121,7 @@ func Run(o Options) (*Stats, error) {
 		}
 		return m
 	}
-	days := map[string]int{}       // prompts + commits per date
-	promptDays := map[string]int{} // prompts per date, for the busiest day
+	day := func(t time.Time) string { return t.In(o.Loc).Format("2006-01-02") }
 
 	// Git is mostly waiting on git itself, so it runs while the harness logs are read.
 	type gitDone struct {
@@ -128,16 +136,13 @@ func Run(o Options) (*Stats, error) {
 
 	// Coding harnesses: every prompt typed, and tokens per model.
 	labour := newLabourBook()
-	defer func() { st.Labour = labour[:] }()
 	for _, r := range harnessReaders {
 		o.start(r.name)
 		u, src := r.read(o)
 		st.add(o, src)
 		for _, t := range u.prompts {
-			d := t.In(o.Loc).Format("2006-01-02")
 			month(t).Prompts++
-			days[d]++
-			promptDays[d]++
+			st.Ledger.PromptDays[day(t)]++
 			st.HourCounts[t.In(o.Loc).Hour()]++
 		}
 		st.Exploded.add(u.wreck)
@@ -150,6 +155,7 @@ func Run(o Options) (*Stats, error) {
 			st.Models += len(h.Models)
 		}
 	}
+	st.Labour = labour[:]
 
 	// Shell history: how often each harness was started.
 	o.start("Shell history")
@@ -159,52 +165,41 @@ func Run(o Options) (*Stats, error) {
 	for _, l := range shell.Launches {
 		month(l.At).Launches[l.Tool]++
 		st.Launches[l.Tool]++
-		days[l.At.In(o.Loc).Format("2006-01-02")] += 0 // an active day even without prompts
+		st.Ledger.LaunchDays = append(st.Ledger.LaunchDays, day(l.At))
 	}
 
-	// Git: commits by the person, and repos whose first commit falls in the year.
+	// Git: the person's commits, and repos whose first commit falls in the year.
 	o.start("Git repos")
-	done := <-gitCh
-	g := done.res
-	st.add(o, done.src)
-	for _, t := range g.Commits {
-		month(t).Commits++
-		st.Commits++
-		days[t.In(o.Loc).Format("2006-01-02")]++
-	}
-	for _, t := range g.RepoStarts {
-		month(t).ReposStarted++
-		st.ReposStarted++
-	}
-	st.ReposAlive = g.Alive
-	st.Exploded.NodeModules = g.NodeModule
-	st.Materials = g.Materials
+	g := <-gitCh
+	st.add(o, g.src)
+	st.Ledger.Commits, st.Ledger.Repos = g.res.Commits, g.res.Repos
+	st.Exploded.NodeModules = g.res.NodeModule
 	st.Exploded.DiskFree, st.Exploded.DiskTotal = disk(o.Home)
 
-	// Months with token logs on disk are measured; the rest are rebuilt from activity.
+	// Months with token logs on disk are measured; derive marks the rest.
 	o.start("Agent token logs")
 	measured, src := measuredMonths(o)
 	st.add(o, src)
 	for k := range measured {
-		month(time.Date(o.Year, mustMonth(k), 1, 12, 0, 0, 0, o.Loc))
+		month(time.Date(o.Year, mustMonth(k), 1, 12, 0, 0, 0, o.Loc)).Confidence = Measured
 	}
 	for _, m := range months {
-		switch {
-		case measured[m.Month]:
-			m.Confidence = Measured
-		case m.Prompts+m.Commits+m.ReposStarted+sum(m.Launches) == 0:
-			m.Confidence = Empty
-		default:
-			m.Confidence = Rebuilt
-		}
 		st.Months = append(st.Months, *m)
 	}
-	sort.Slice(st.Months, func(i, j int) bool { return st.Months[i].Month < st.Months[j].Month })
 
 	st.Harness = top(st.Launches)
-	dayStats(st, days, promptDays)
-	st.Days = days
+	st.derive()
+	st.Exploded.DiskMachine = o.Machine
+	st.Machines = []Machine{{Label: o.Machine, Prompts: st.Prompts, Commits: st.Commits, Repos: g.src.Items,
+		Harnesses: harnessNames(st.Harnesses), DiskFree: st.Exploded.DiskFree, DiskTotal: st.Exploded.DiskTotal}}
 	return st, nil
+}
+
+func harnessNames(hs []HarnessUse) (out []string) {
+	for _, h := range hs {
+		out = append(out, h.Name)
+	}
+	return out
 }
 
 // distinctHours counts the different hours in ts: a limit shows up as a notice, an

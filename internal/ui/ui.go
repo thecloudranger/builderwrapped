@@ -151,7 +151,7 @@ func Summary(st *scan.Stats, took time.Duration) string {
 		cell(fmt.Sprintf("%d days", st.LongestStreak), "longest streak"),
 	)
 	return sCard.Render(row+"\n\n"+Sparkline(st)) + "\n" +
-		sDim.Render(fmt.Sprintf("  read in %.1fs", took.Seconds())) + "\n"
+		sDim.Render(fmt.Sprintf("  read in %.1fs%s", took.Seconds(), machines(st))) + "\n"
 }
 
 // Sparkline draws commits per month. Measured months are bright, rebuilt months dim,
@@ -229,8 +229,23 @@ func Plain(out io.Writer, year int, pre preflight.Result, work Work) (*scan.Stat
 	if err == nil {
 		fmt.Fprintf(out, "\n%d prompts, %d tokens, %d models, %d commits, %d repos started, %d active days, longest streak %d days (%.1fs)\n",
 			st.Prompts, st.Tokens, st.Models, st.Commits, st.ReposStarted, st.ActiveDays, st.LongestStreak, time.Since(start).Seconds())
+		if m := machines(st); m != "" {
+			fmt.Fprintln(out, strings.TrimPrefix(m, ", "))
+		}
 	}
 	return st, path, err
+}
+
+// machines says what was added when the year spans several computers.
+func machines(st *scan.Stats) string {
+	if st == nil || len(st.Machines) < 2 {
+		return ""
+	}
+	var names []string
+	for _, m := range st.Machines {
+		names = append(names, m.Label)
+	}
+	return fmt.Sprintf(", added up across %d machines (%s); %d shared commits counted once", len(names), strings.Join(names, ", "), st.SharedCommits)
 }
 
 // Done prints where the story went.

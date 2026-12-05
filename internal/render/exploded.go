@@ -16,6 +16,9 @@ func Exploded(st *scan.Stats, o Opts) string {
 	if w.DiskTotal > 0 {
 		h.number, h.unit = gigabytes(w.DiskFree), "GB"
 		h.caption = fmt.Sprintf("left on a %s GB disk on wrap day", gigabytes(w.DiskTotal))
+		if len(st.Machines) > 1 {
+			h.caption = fmt.Sprintf("left on the fullest disk, the %s's %s GB, on wrap day", w.DiskMachine, gigabytes(w.DiskTotal))
+		}
 	} else {
 		h.number, h.caption = fmt.Sprint(w.RiskyCommands), "risky commands this year"
 	}

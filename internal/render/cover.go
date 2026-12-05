@@ -20,6 +20,9 @@ func Cover(st *scan.Stats, o Opts) string {
 	if st.Exploded.DiskTotal > 0 {
 		line = fmt.Sprintf("prompts, %s commits, %d new repos and one disk at %s GB.", commaInt(st.Commits), st.ReposStarted, gigabytes(st.Exploded.DiskFree))
 	}
+	if n := len(st.Machines); n > 1 {
+		line = fmt.Sprintf("prompts and %s commits across %d machines, and %d new repos.", commaInt(st.Commits), n, st.ReposStarted)
+	}
 	s.wrap(margin, 352, 26, "body", 400, line+" "+coverStory(st), (split-margin-20)*19/(26*10))
 	s.monthChart(st.Calendar(), split+40, cardW-margin, 110, cardH-frame-stripH-60, 22)
 	return s.close(st, o, "builderwrapped.com")

@@ -102,9 +102,17 @@ func wrapCmd(args []string) {
 	handle := fs.String("handle", "", "name on the title strip (default: your GitHub user from git config)")
 	plain := fs.Bool("plain", false, "plain text output, no colors or animation")
 	stock := fs.String("stock", "mixed", "paper for the sheets: "+strings.Join(render.Stocks(), ", "))
+	machine := fs.String("machine", "", `name for this computer in a merged year (default: "Mac", "Linux", "Android (Termux)"...)`)
+	var adds files
+	fs.Var(&adds, "add", "another machine's builderwrapped-<year>.json to add to this year (repeat for more)")
 	fs.Parse(args)
 
 	o := c.options()
+	o.Machine = *machine
+	others, err := adds.read()
+	if err != nil {
+		fail(err)
+	}
 	outDir := *out
 	if outDir == "" {
 		outDir = filepath.Join(o.Home, "builderwrapped")
@@ -136,6 +144,16 @@ func wrapCmd(args []string) {
 		if err != nil {
 			return nil, "", err
 		}
+		// This machine's own year, before any merge: copy it to another machine and --add it there.
+		facts, _ := json.MarshalIndent(st, "", " ")
+		if err := os.WriteFile(filepath.Join(outDir, fmt.Sprintf("builderwrapped-%d.json", st.Year)), facts, 0o644); err != nil {
+			return nil, "", err
+		}
+		if len(others) > 0 {
+			if st, err = scan.Merge(st, others...); err != nil {
+				return nil, "", err
+			}
+		}
 		path := filepath.Join(outDir, fmt.Sprintf("builderwrapped-%d.html", st.Year))
 		if err := os.WriteFile(path, []byte(render.Story(st, ro)), 0o644); err != nil {
 			return nil, "", err
@@ -153,7 +171,6 @@ func wrapCmd(args []string) {
 	}
 
 	var path string
-	var err error
 	if isTTY {
 		_, path, err = ui.Run(os.Stdout, ui.Header(o.Year), ui.Preflight(pre), work)
 	} else {
@@ -188,4 +205,26 @@ func defaultHandle() string {
 func fail(err error) {
 	fmt.Fprintln(os.Stderr, "builderwrapped:", err)
 	os.Exit(1)
+}
+
+// files collects repeated --add flags: other machines' saved years.
+type files []string
+
+func (f *files) String() string     { return strings.Join(*f, ",") }
+func (f *files) Set(v string) error { *f = append(*f, v); return nil }
+
+func (f files) read() ([]*scan.Stats, error) {
+	var out []*scan.Stats
+	for _, path := range f {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		st := new(scan.Stats)
+		if err := json.Unmarshal(data, st); err != nil {
+			return nil, fmt.Errorf("%s is not a builderwrapped year: %w", path, err)
+		}
+		out = append(out, st)
+	}
+	return out, nil
 }

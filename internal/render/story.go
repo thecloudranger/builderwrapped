@@ -18,7 +18,8 @@ type page struct {
 	ready     func(*scan.Stats) bool
 }
 
-// pages is the story in reading order. A sheet's number ("2 of 4") is its place here.
+// pages is the story in reading order. A sheet's number ("2 of 5") is its place
+// among the sheets the year has data for.
 // It is a function, not a variable, because each sheet asks it for its own number.
 func pages() []page {
 	return []page{
@@ -29,6 +30,7 @@ func pages() []page {
 			m := st.Materials
 			return m.Code+m.Docs+m.Data+m.Media > 0
 		}},
+		{"sites", "The sites", Sites, func(st *scan.Stats) bool { return len(st.Machines) > 1 }},
 		{"exploded", "What exploded", Exploded, func(*scan.Stats) bool { return true }},
 	}
 }
@@ -49,24 +51,27 @@ func Sheets(st *scan.Stats, o Opts) []string {
 func Files(st *scan.Stats, o Opts) map[string]string {
 	o.EmbedFonts = true
 	files := map[string]string{"0-cover.svg": Cover(st, o)}
-	n := 0
 	for _, p := range pages() {
-		n++
 		if p.ready(st) {
+			n, _ := sheetNumber(st, p.id)
 			files[fmt.Sprintf("%d-%s.svg", n, p.id)] = p.draw(st, o)
 		}
 	}
 	return files
 }
 
-// sheetNumber is a sheet's place in the story, counted from 1.
-func sheetNumber(id string) int {
-	for i, p := range pages() {
-		if p.id == id {
-			return i + 1
+// sheetNumber is a sheet's place among the sheets drawn, counted from 1, and how
+// many are drawn. The cover is sheet 0.
+func sheetNumber(st *scan.Stats, id string) (n, of int) {
+	for _, p := range pages() {
+		if p.ready(st) {
+			of++
+			if p.id == id {
+				n = of
+			}
 		}
 	}
-	return 0
+	return n, of
 }
 
 // Skipped names the sheets this year has no data for.
@@ -238,6 +243,10 @@ func writeReceipt(b *strings.Builder, st *scan.Stats) {
 		commaInt(w.AbsolutelyRight), commaInt(w.AbsolutelyRight-w.RightInWork), commaInt(w.RightInWork))
 	fmt.Fprintf(b, "<p><b>Venting</b> counts prompts with swearing or phrases like \u201cI told you\u201d and \u201cstill not working\u201d, matched against a word list on your machine. English only for now: %s prompts.</p>", commaInt(w.Vented))
 	b.WriteString("<p><b>Usage limits</b> join limit notices in Claude Code transcripts, the /rate-limit-options command in its prompt log and Codex limit windows at 100%; hits within the same hour count once. Transcripts Claude Code has deleted take their notices with them.</p>")
+	if len(st.Machines) > 1 {
+		fmt.Fprintf(b, "<p><b>Machines</b>: %d, each read by its own builderwrapped and added here. A commit found on more than one machine counts once (%s this year), matched by a one-way hash of its id; the disk shown is the fullest.</p>",
+			len(st.Machines), commaInt(st.SharedCommits))
+	}
 	b.WriteString("<p><b>Risky commands</b> are rm -rf, git reset --hard and force pushes, from your shell history and from the commands agents ran.</p>")
 	fmt.Fprintf(b, `<p class="dim">Prompt and code text never leave the scan: only counts and timestamps are kept. %s</p></section>`, e(Receipt(st)))
 }
