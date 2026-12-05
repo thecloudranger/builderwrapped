@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/thecloudranger/builderwrapped/internal/render"
@@ -118,6 +119,15 @@ func demoHeader(story string) string {
 	if !re.MatchString(story) {
 		must(fmt.Errorf("the story's header changed; update demoHeader"))
 	}
+	meta := `<meta property="og:type" content="website">` +
+		`<meta property="og:title" content="A demo builderwrapped year">` +
+		`<meta property="og:description" content="Six drawings of a made-up builder's year. Install builderwrapped to draw yours, on your own machine.">` +
+		`<meta property="og:url" content="https://builderwrapped.pages.dev/demo/">` +
+		`<meta property="og:image" content="https://builderwrapped.pages.dev/og.png">` +
+		`<meta property="og:image:width" content="1200"><meta property="og:image:height" content="675">` +
+		`<meta name="twitter:card" content="summary_large_image">` +
+		`<meta name="twitter:image" content="https://builderwrapped.pages.dev/og.png">`
+	story = strings.Replace(story, "</title>", "</title>"+meta, 1)
 	return re.ReplaceAllLiteralString(story, `<header><b><a href="../" style="color:inherit;text-decoration:none">builderwrapped</a></b>`+
 		`<span>A demo year with made-up numbers. <a href="../" style="color:inherit">Install builderwrapped</a> to draw yours.</span></header>`)
 }
