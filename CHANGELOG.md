@@ -9,6 +9,14 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+### Changed
+
+- The cover card reads "4,955 prompts" as one line, puts commits, new repos and disk left
+  in a row under it, and labels the chart. It no longer says the transcripts were deleted,
+  which builderwrapped can't know.
+- Every sheet's title strip, and the cover, carry the builderwrapped wordmark with its
+  hi-vis rule instead of plain text.
+
 ## [0.1.1] - 2026-12-05
 
 ### Added

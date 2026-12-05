@@ -7,3 +7,4 @@ dist/
 /builderwrapped
 builderwrapped-*.html
 *.png
+!site/og.png

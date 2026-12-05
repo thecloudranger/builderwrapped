@@ -1,0 +1,22 @@
+/* builderwrapped design tokens. Shared by site/ and the posters the binary draws. See DESIGN.md. */
+:root {
+  --cyanotype: #1D3FA8;
+  --chalk: #EAF0FB;
+  --navy: #0C1838;
+  --hivis: #FF5B14;
+  --riso-pink: #FF3D8B;
+  --riso-yellow: #FFE14D;
+
+  --font-display: "Big Shoulders Display", "Arial Narrow", sans-serif;
+  --font-body: "Instrument Sans", system-ui, sans-serif;
+  --font-cmd: ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* 1.333 scale from 16px */
+  --t-12: 0.75rem; --t-16: 1rem; --t-21: 1.333rem; --t-28: 1.777rem; --t-38: 2.369rem;
+  --t-50: 3.157rem; --t-67: 4.209rem; --t-89: 5.61rem; --t-119: 7.478rem; --t-159: 9.969rem;
+
+  --line: 2px;          /* drawing frame and linework */
+  --margin: 48px;       /* poster drawing margin */
+  --measure: 65ch;
+  --hatch: repeating-linear-gradient(45deg, currentColor 0 2px, transparent 2px 9px);
+}
