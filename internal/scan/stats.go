@@ -34,8 +34,28 @@ type Month struct {
 	Prompts      int            `json:"prompts"`
 	Commits      int            `json:"commits"`
 	ReposStarted int            `json:"repos_started"`
-	Launches     map[string]int `json:"launches"`   // harness -> times started from the shell
-	Confidence   string         `json:"confidence"` // measured | rebuilt | empty
+	Launches     map[string]int `json:"launches"` // harness -> times started from the shell
+	Confidence   Confidence     `json:"confidence"`
+}
+
+// Confidence says how a month's numbers were obtained.
+type Confidence string
+
+const (
+	Measured Confidence = "measured" // agent token logs cover the month
+	Rebuilt  Confidence = "rebuilt"  // logs are gone; counted from prompt log, git and shell
+	Empty    Confidence = "empty"    // no activity found
+)
+
+// Calendar returns the twelve months of st.Year in order; months with no row are zero.
+func (st *Stats) Calendar() [12]Month {
+	var cal [12]Month
+	for _, m := range st.Months {
+		if t, err := time.Parse("2006-01", m.Month); err == nil && t.Year() == st.Year {
+			cal[t.Month()-1] = m
+		}
+	}
+	return cal
 }
 
 // Stats is everything the posters draw.
@@ -131,11 +151,11 @@ func Run(o Options) (*Stats, error) {
 	for _, m := range months {
 		switch {
 		case measured[m.Month]:
-			m.Confidence = "measured"
+			m.Confidence = Measured
 		case m.Prompts+m.Commits+m.ReposStarted+sum(m.Launches) == 0:
-			m.Confidence = "empty"
+			m.Confidence = Empty
 		default:
-			m.Confidence = "rebuilt"
+			m.Confidence = Rebuilt
 		}
 		st.Months = append(st.Months, *m)
 	}

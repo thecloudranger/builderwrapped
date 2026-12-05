@@ -100,13 +100,10 @@ func TestRun(t *testing.T) {
 	if st.Days["2026-04-07"] != 3 { // 2 prompts + 1 commit
 		t.Errorf("days[Apr 7] = %d, want 3", st.Days["2026-04-07"])
 	}
-	conf := map[string]string{}
-	for _, m := range st.Months {
-		conf[m.Month] = m.Confidence
-	}
 	// April has a transcript and a stats-cache day; May only has commits and launches.
-	if conf["2026-04"] != "measured" || conf["2026-05"] != "rebuilt" {
-		t.Errorf("confidence = %v, want Apr measured, May rebuilt", conf)
+	cal := st.Calendar()
+	if cal[3].Confidence != Measured || cal[4].Confidence != Rebuilt {
+		t.Errorf("confidence = Apr %s, May %s; want measured, rebuilt", cal[3].Confidence, cal[4].Confidence)
 	}
 }
 

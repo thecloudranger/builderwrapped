@@ -158,28 +158,23 @@ func Summary(st *scan.Stats, took time.Duration) string {
 // the same rule the posters follow with solid and hatched bars.
 func Sparkline(st *scan.Stats) string {
 	blocks := []rune("▁▂▃▄▅▆▇█")
-	var commits [12]int
-	var conf [12]string
+	cal := st.Calendar()
 	max := 0
-	for _, m := range st.Months {
-		var y, mo int
-		fmt.Sscanf(m.Month, "%d-%d", &y, &mo)
-		if y == st.Year && mo >= 1 && mo <= 12 {
-			commits[mo-1], conf[mo-1] = m.Commits, m.Confidence
-			if m.Commits > max {
-				max = m.Commits
-			}
+	for _, m := range cal {
+		if m.Commits > max {
+			max = m.Commits
 		}
 	}
 	bright := lipgloss.NewStyle().Foreground(cYellow)
 	var bar, labels strings.Builder
-	for i, c := range commits {
+	for i, m := range cal {
+		c := m.Commits
 		ch := ' '
 		if c > 0 && max > 0 {
 			ch = blocks[(c*(len(blocks)-1)+max-1)/max]
 		}
 		s := sDim
-		if conf[i] == "measured" {
+		if m.Confidence == scan.Measured {
 			s = bright
 		}
 		bar.WriteString(s.Render(strings.Repeat(string(ch), 2)) + " ")

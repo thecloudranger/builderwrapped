@@ -38,20 +38,10 @@ var monthLetters = [12]string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", 
 // Plumbing draws sheet 3: commits by month, measured months solid and rebuilt months
 // hatched, with prompts as a stepped yellow pipe running over the bars.
 func Plumbing(st *scan.Stats, o Opts) string {
+	cal := st.Calendar()
 	var commits, prompts [12]int
-	var conf [12]string
-	firstMonth := -1
-	for _, m := range st.Months {
-		var y, mo int
-		fmt.Sscanf(m.Month, "%d-%d", &y, &mo)
-		if y != st.Year || mo < 1 || mo > 12 {
-			continue
-		}
-		i := mo - 1
-		commits[i], prompts[i], conf[i] = m.Commits, m.Prompts, m.Confidence
-		if m.Commits > 0 && firstMonth < 0 {
-			firstMonth = i
-		}
+	for i, m := range cal {
+		commits[i], prompts[i] = m.Commits, m.Prompts
 	}
 
 	var b strings.Builder
@@ -59,16 +49,14 @@ func Plumbing(st *scan.Stats, o Opts) string {
 	grid(&b)
 	frameAndTicks(&b, chalk)
 
-	text(&b, margin, 160, 45, "display", 700, chalk, "The plumbing")
-	text(&b, margin-6, 470, 335, "display", 900, chalk, commaInt(st.Commits))
 	caption := "commits this year"
-	if firstMonth >= 0 {
-		caption = fmt.Sprintf("commits since %s, across %d new repos", monthName(firstMonth), st.ReposStarted)
+	if first := firstNonZero(commits[:]); first >= 0 {
+		caption = fmt.Sprintf("commits since %s, across %d new repos", monthName(first), st.ReposStarted)
 	}
-	text(&b, margin, 530, 39, "body", 400, chalk, caption)
+	cTop := hero(&b, "The plumbing", commaInt(st.Commits), caption)
 
 	// Chart area.
-	const cx0, cx1, cTop, cBase = margin, W - margin, 600, 1030
+	const cx0, cx1, cBase = margin, W - margin, 1030
 	cw := float64(cx1-cx0) / 12
 	maxC := maxOf(commits[:])
 	b.WriteString(`<g class="bars">`)
@@ -78,11 +66,11 @@ func Plumbing(st *scan.Stats, o Opts) string {
 		if commits[i] > 0 && maxC > 0 {
 			h := float64(commits[i]) / float64(maxC) * float64(cBase-cTop-20)
 			fill := chalk
-			if conf[i] != "measured" {
+			if cal[i].Confidence != scan.Measured {
 				fill = "url(#hatch)"
 			}
 			fmt.Fprintf(&b, `<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="3"><title>%s: %d commits (%s)</title></rect>`,
-				x, float64(cBase)-h, w, h, fill, chalk, monthName(i), commits[i], confLabel(conf[i]))
+				x, float64(cBase)-h, w, h, fill, chalk, monthName(i), commits[i], confLabel(cal[i].Confidence))
 		}
 		text(&b, int(x+w/2), cBase+42, 30, "display", 700, chalk, monthLetters[i], `text-anchor="middle"`)
 	}
@@ -133,6 +121,7 @@ func open(b *strings.Builder, id, bg, ink string, embedFonts bool) {
 		b.WriteString(FontFaceCSS())
 	}
 	fmt.Fprintf(b, `.display{font-family:"Big Shoulders Display","Arial Narrow","Roboto Condensed",sans-serif;letter-spacing:-.02em}
+.hero{letter-spacing:-.03em}
 .body{font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
 .line{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.6s cubic-bezier(.6,0,.2,1) .2s forwards}
 .wait .line{animation:none}
@@ -244,12 +233,34 @@ func maxOf(xs []int) (m int) {
 	return
 }
 
+// hero writes the sheet's act label, its big number and a caption, spaced from the
+// number's size so the comma's tail never reaches the caption. It returns the y
+// where the sheet's content can start.
+func hero(b *strings.Builder, label, number, caption string) (contentTop int) {
+	const labelY, numberSize, captionSize = 160, 335, 39
+	numberY := labelY + numberSize*9/10              // cap height of Big Shoulders is ~0.8em
+	captionY := numberY + numberSize/5 + captionSize // clear the comma's descender
+	text(b, margin, labelY, 45, "display", 700, chalk, label)
+	text(b, margin-6, numberY, numberSize, "display hero", 900, chalk, number)
+	text(b, margin, captionY, captionSize, "body", 400, chalk, caption)
+	return captionY + 70
+}
+
+func firstNonZero(xs []int) int {
+	for i, x := range xs {
+		if x > 0 {
+			return i
+		}
+	}
+	return -1
+}
+
 func monthName(i int) string {
 	return [12]string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}[i]
 }
 
-func confLabel(c string) string {
-	if c == "measured" {
+func confLabel(c scan.Confidence) string {
+	if c == scan.Measured {
 		return "measured"
 	}
 	return "rebuilt from activity"

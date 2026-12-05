@@ -41,7 +41,7 @@ func Story(st *scan.Stats, o Opts) string {
 <script>
   const io = new IntersectionObserver(es => es.forEach(e => {
     if (e.isIntersecting) { e.target.classList.remove("wait"); io.unobserve(e.target); }
-  }), { threshold: .4 });
+  }), { threshold: .25 });
   document.querySelectorAll(".sheet").forEach(s => io.observe(s));
 </script>
 </body>
