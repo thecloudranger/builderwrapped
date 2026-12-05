@@ -175,7 +175,7 @@ var exportJS string
 
 // PostText is the suggested post: the year in one line and where it came from.
 func PostText(st *scan.Stats) string {
-	return fmt.Sprintf("My %d as an AI builder: %s prompts, %s commits, %d new repos. Rebuilt on my own machine with 0 tokens. builderwrapped.com",
+	return fmt.Sprintf("My %d as an AI builder: %s prompts, %s commits, %d new repos. Rebuilt on my own machine, no AI calls. builderwrapped.com",
 		st.Year, commaInt(st.Prompts), commaInt(st.Commits), st.ReposStarted)
 }
 

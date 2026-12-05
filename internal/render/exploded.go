@@ -26,10 +26,10 @@ func Exploded(st *scan.Stats, o Opts) string {
 	s.hazardTape(top - 20)
 
 	below := s.factGrid(top+160, 3, []fact{
-		{fmt.Sprint(st.ReposStarted - st.ReposAlive), fmt.Sprintf("of %d new repos quiet for 30 days", st.ReposStarted)},
+		{fmt.Sprint(st.ReposStarted - st.ReposAlive), "of " + plural(st.ReposStarted, "new repo") + " quiet for 30 days"},
 		{fmt.Sprint(w.RiskyCommands), "rm -rf, reset --hard and force pushes"},
 		{fmt.Sprint(w.UsageLimits), "usage limits hit"},
-		{fmt.Sprint(w.Vented), "prompts where you swore or vented"},
+		{fmt.Sprint(w.Vented), "prompts where you vented"},
 		{fmt.Sprint(afterMidnight(st)), "prompts typed after midnight"},
 		{fmt.Sprint(w.NodeModules), "repos still carrying node_modules"},
 	})

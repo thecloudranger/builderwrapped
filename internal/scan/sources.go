@@ -216,8 +216,13 @@ func gitActivity(o Options) (GitResult, Source) {
 		took time.Duration
 	}
 	var slowest []slow
-	cutoff := time.Now().AddDate(0, 0, -30)
+	now := time.Now()
+	cutoff := now.AddDate(0, 0, -30)
 	var measure []repoEmails
+	// Clones and copies of one repo share commits and a root commit: each commit and each
+	// repo counts once, so one machine never reports "shared" commits with itself.
+	seenCommit, seenRoot := map[string]bool{}, map[string]bool{}
+	future, clones := 0, 0
 	for _, repo := range repos {
 		if fi, err := os.Stat(filepath.Join(repo, "node_modules")); err == nil && fi.IsDir() {
 			res.NodeModule++
@@ -235,7 +240,7 @@ func gitActivity(o Options) (GitResult, Source) {
 		slowest = append(slowest, slow{repo, time.Since(t0)})
 		var first, last time.Time
 		root := ""
-		mine := 0
+		mine, ahead := 0, 0
 		var yours []CommitFact
 		for _, line := range strings.Split(out, "\n") {
 			parts := strings.Fields(line)
@@ -259,13 +264,24 @@ func gitActivity(o Options) (GitResult, Source) {
 				continue
 			}
 			mine++
-			if inYear(t, o) {
+			if t.After(now) { // a wrong clock or a rewritten date; it can't have happened yet
+				ahead++
+				continue
+			}
+			if inYear(t, o) && !seenCommit[hash] {
+				seenCommit[hash] = true
 				yours = append(yours, CommitFact{ID: hash, Day: t.In(o.Loc).Format("2006-01-02")})
 			}
 		}
 		if mine == 0 {
 			continue
 		}
+		if seenRoot[root] {
+			clones++
+			continue
+		}
+		seenRoot[root] = true
+		future += ahead
 		if len(yours) > 0 {
 			measure = append(measure, repoEmails{repo, emails})
 			res.Commits = append(res.Commits, yours...)
@@ -274,6 +290,9 @@ func gitActivity(o Options) (GitResult, Source) {
 		if !first.IsZero() && inYear(first, o) {
 			res.Repos = append(res.Repos, RepoFact{Root: hashID(root), Started: first.In(o.Loc).Format("2006-01-02"), Alive: last.After(cutoff)})
 		}
+	}
+	if future+clones > 0 {
+		diag.Printf("git: skipped %d commits dated in the future and %d clones of repos already read", future, clones)
 	}
 	sort.Slice(slowest, func(i, j int) bool { return slowest[i].took > slowest[j].took })
 	for _, s := range slowest[:min(3, len(slowest))] {
