@@ -62,6 +62,7 @@ func (st *Stats) Calendar() [12]Month {
 type Stats struct {
 	Year        int      `json:"year"`
 	GeneratedAt string   `json:"generated_at"`
+	ReadSeconds float64  `json:"read_seconds"` // how long the scan took; no model is ever called
 	Sources     []Source `json:"sources"`
 	Months      []Month  `json:"months"`
 
@@ -94,7 +95,9 @@ func Run(o Options) (*Stats, error) {
 	if o.Loc == nil {
 		o.Loc = time.Local
 	}
-	st := &Stats{Year: o.Year, GeneratedAt: time.Now().Format(time.RFC3339), Launches: map[string]int{}}
+	started := time.Now()
+	st := &Stats{Year: o.Year, GeneratedAt: started.Format(time.RFC3339), Launches: map[string]int{}}
+	defer func() { st.ReadSeconds = time.Since(started).Seconds() }()
 	months := map[string]*Month{}
 	month := func(t time.Time) *Month {
 		k := t.In(o.Loc).Format("2006-01")

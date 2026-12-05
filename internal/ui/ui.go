@@ -236,14 +236,16 @@ func Plain(out io.Writer, year int, pre preflight.Result, work Work) (*scan.Stat
 // Done prints where the story went.
 func Done(out io.Writer, path string, opened bool, plain bool) {
 	if plain {
-		fmt.Fprintf(out, "Story: %s\n", path)
+		fmt.Fprintf(out, "Story: %s\nTokens used to draw it: 0 (no model was called)\n", path)
 		return
 	}
 	verb := "Open it in your browser"
 	if opened {
 		verb = "Opened in your browser"
 	}
-	fmt.Fprintf(out, "\n  %s  %s\n  %s\n\n", sOK, sPath.Render(path), sDim.Render(verb+". Nothing was uploaded."))
+	fmt.Fprintf(out, "\n  %s  %s\n  %s\n  %s\n\n", sOK, sPath.Render(path),
+		sBig.Render("0 tokens")+sDim.Render(" used to draw it. No model was called."),
+		sDim.Render(verb+". Nothing was uploaded."))
 }
 
 func comma(n int) string {

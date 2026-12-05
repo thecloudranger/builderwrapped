@@ -127,6 +127,9 @@ func TestStoryIsOffline(t *testing.T) {
 			}
 		}
 	}
+	if !strings.Contains(html, "with 0 tokens") {
+		t.Error("story should say it was drawn with 0 tokens")
+	}
 	if !strings.Contains(html, `class="wait sheet sheet-plumbing"`) {
 		t.Error("story should hold the animation until the sheet is in view")
 	}

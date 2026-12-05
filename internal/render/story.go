@@ -7,6 +7,11 @@ import (
 	"github.com/thecloudranger/builderwrapped/internal/scan"
 )
 
+// Receipt is the one line that says how the story was made: here, in seconds, with no model.
+func Receipt(st *scan.Stats) string {
+	return fmt.Sprintf("Drawn on your machine in %.0fs with 0 tokens. Nothing here was uploaded.", max(st.ReadSeconds, 1))
+}
+
 // Story wraps the sheets in one offline HTML file: no network, no external assets.
 func Story(st *scan.Stats, o Opts) string {
 	pages := []string{Vibes(st, o), Diary(st, o), Plumbing(st, o)}
@@ -29,9 +34,9 @@ func Story(st *scan.Stats, o Opts) string {
 </style>
 </head>
 <body>
-<header><b>builderwrapped</b><span>Made on your machine. Nothing here was uploaded.</span></header>
+<header><b>builderwrapped</b><span>%s</span></header>
 <main>
-`, st.Year, FontFaceCSS(), navy, chalk)
+`, st.Year, FontFaceCSS(), navy, chalk, Receipt(st))
 	for _, s := range pages {
 		// Hold each sheet's animation until it scrolls into view.
 		b.WriteString(strings.Replace(s, `class="sheet `, `class="wait sheet `, 1))
