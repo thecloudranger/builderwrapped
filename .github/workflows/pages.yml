@@ -1,0 +1,64 @@
+# Deploys to Cloudflare Pages on every push.
+#   main      -> production (<project>.pages.dev)
+#   branches  -> preview (<branch>.<project>.pages.dev), linked in a PR comment
+# Repo variables: PAGES_PROJECT, PAGES_DIR (default "site"). Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
+# If package.json exists, runs `npm ci && npm run build` first (set PAGES_DIR to the build output, e.g. dist).
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+  workflow_dispatch:
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        if: hashFiles('package.json') != ''
+        with:
+          node-version: 24
+
+      - name: Build
+        if: hashFiles('package.json') != ''
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run build --if-present
+
+      - name: Deploy
+        id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy ${{ vars.PAGES_DIR || 'site' }}
+            --project-name=${{ vars.PAGES_PROJECT }}
+            --branch=${{ github.ref_name }}
+            --commit-dirty=true
+
+      - name: Comment preview URL on PR
+        if: github.ref_name != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+          URL: ${{ steps.deploy.outputs.pages-deployment-alias-url || steps.deploy.outputs.deployment-url }}
+        run: |
+          # ship pushes then opens the PR, so give it a moment to appear
+          for i in 1 2 3 4 5 6; do
+            pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --json number -q '.[0].number')
+            [ -n "$pr" ] && break
+            sleep 10
+          done
+          [ -n "$pr" ] || { echo "No PR for $BRANCH; preview: $URL"; exit 0; }
+          gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --edit-last --create-if-none \
+            --body "Preview deployed: $URL (commit ${GITHUB_SHA::7})"
