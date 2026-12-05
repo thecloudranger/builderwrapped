@@ -102,9 +102,9 @@ func (s *sheet) streak(st *scan.Stats, from [2]int) {
 	textEnd := margin + len(headline)*64*34/100 + 20 // Big Shoulders bold: ~0.34em a character
 	midY := y - 22
 	length := (midY - from[1]) + abs(from[0]-textEnd)
-	s.f(`<path class="line" style="--len:%d;animation-delay:2.2s" d="M%d %dV%dH%d" fill="none" stroke="%s" stroke-width="3"/>`,
+	s.f(`<path class="line" style="--len:%d;--d:2.2s" d="M%d %dV%dH%d" fill="none" stroke="%s" stroke-width="3"/>`,
 		length+1, from[0], from[1], midY, textEnd, s.accent)
-	s.f(`<circle class="late" style="animation-delay:2.2s" cx="%d" cy="%d" r="6" fill="%s"/>`, from[0], from[1], s.accent)
+	s.f(`<circle class="late" style="--d:2.2s" cx="%d" cy="%d" r="6" fill="%s"/>`, from[0], from[1], s.accent)
 }
 
 func inStreak(st *scan.Stats, day string) bool {

@@ -1,8 +1,10 @@
 package render
 
 import (
+	_ "embed"
 	"fmt"
 	"html"
+	"net/url"
 	"strings"
 
 	"github.com/thecloudranger/builderwrapped/internal/scan"
@@ -89,14 +91,25 @@ func Story(st *scan.Stats, o Opts) string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Builder wrapped %d</title>
+<style id="fonts">%s</style>
 <style>
-%s  *{box-sizing:border-box;margin:0}
+  *{box-sizing:border-box;margin:0}
   html{background:%s;color:%s;font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
   body{min-height:100vh}
   header{max-width:1100px;margin:0 auto;padding:28px 24px 0;display:flex;justify-content:space-between;align-items:baseline;gap:16px}
   header b,h2{font-family:"Big Shoulders Display","Arial Narrow",sans-serif;letter-spacing:-.01em}
   header b{font-size:28px}
   header span{opacity:.75;font-size:14px}
+  .bar{max-width:1100px;margin:18px auto 0;padding:0 24px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:14px}
+  .bar .hint{opacity:.7}
+  button,.bar a{font:600 14px/1 "Instrument Sans",system-ui,sans-serif;color:inherit;background:none;border:1px solid rgba(234,240,251,.45);padding:9px 14px;cursor:pointer;text-decoration:none}
+  button:hover,.bar a:hover{border-color:currentColor}
+  button:focus-visible,.bar a:focus-visible{outline:2px solid %[5]s;outline-offset:2px}
+  button[aria-pressed=true]{background:%[4]s;color:%[3]s;border-color:%[4]s}
+  button:disabled{opacity:.6;cursor:progress}
+  .group{display:flex;gap:6px;align-items:center}
+  .plate{display:grid;gap:14px;justify-items:center}
+  .tools{display:flex;gap:8px}
   main{display:grid;gap:56px;justify-items:center;padding:40px 24px 96px}
   .sheet{width:min(92vw,calc(88vh*1080/1350));height:auto;display:block;box-shadow:0 30px 70px rgba(0,0,0,.45)}
   .sheet-cover{width:min(92vw,1100px)}
@@ -108,17 +121,28 @@ func Story(st *scan.Stats, o Opts) string {
   .receipt .dim{opacity:.6}
   .receipt p+p{margin-top:8px}
   .receipt h3{font-size:19px;margin:28px 0 4px}
-  .receipt .yours td{color:%s;font-weight:600}
+  .receipt .yours td{color:%[5]s;font-weight:600}
 </style>
 </head>
 <body>
-<header><b>builderwrapped</b><span>%s</span></header>
-<main>
-`, st.Year, FontFaceCSS(), navy, chalk, hivis, html.EscapeString(Receipt(st)))
-	for _, svg := range append([]string{Cover(st, o)}, Sheets(st, o)...) {
+<header><b>builderwrapped</b><span>%[6]s</span></header>
+<nav class="bar" aria-label="Save and share">
+  <span class="group" role="group" aria-label="Export size">Size <button data-size="post" aria-pressed="true">Post</button><button data-size="story" aria-pressed="false">Story 9:16</button></span>
+  <span class="group">%[7]s</span>
+  <span class="hint">Save a sheet, then attach it to your post. Nothing posts by itself.</span>
+</nav>
+<main data-year="%[1]d" data-paper="%[3]s" data-ink="%[4]s" data-site="builderwrapped.com" data-post="%[8]s">
+`, st.Year, FontFaceCSS(), navy, chalk, hivis, html.EscapeString(Receipt(st)), shareLinks(st), html.EscapeString(PostText(st)))
+	ids := []string{"cover"}
+	for _, p := range pages() {
+		if p.ready(st) {
+			ids = append(ids, p.id)
+		}
+	}
+	for i, svg := range append([]string{Cover(st, o)}, Sheets(st, o)...) {
 		// Hold each sheet's animation until it scrolls into view.
-		b.WriteString(strings.Replace(svg, `class="sheet `, `class="wait sheet `, 1))
-		b.WriteString("\n")
+		fmt.Fprintf(&b, `<figure class="plate" data-name="builderwrapped-%d-%s">%s<div class="tools"><button data-act="png">Save PNG</button><button data-act="video">Save video</button><button data-act="share" hidden>Share</button></div></figure>`+"\n",
+			st.Year, ids[i], strings.Replace(svg, `class="sheet `, `class="wait sheet `, 1))
 	}
 	writeReceipt(&b, st)
 	b.WriteString(`</main>
@@ -128,11 +152,36 @@ func Story(st *scan.Stats, o Opts) string {
   }), { threshold: .25 });
   document.querySelectorAll(".sheet").forEach(s => io.observe(s));
 </script>
+<script>
+` + exportJS + `</script>
 </body>
 </html>
 `)
 	return b.String()
 }
+
+//go:embed export.js
+var exportJS string
+
+// PostText is the suggested post: the year in one line and where it came from.
+func PostText(st *scan.Stats) string {
+	return fmt.Sprintf("My %d as an AI builder: %s prompts, %s commits, %d new repos. Rebuilt on my own machine with 0 tokens. builderwrapped.com",
+		st.Year, commaInt(st.Prompts), commaInt(st.Commits), st.ReposStarted)
+}
+
+// shareLinks open X and LinkedIn with the post typed in. They are plain links: the
+// person attaches the saved sheet and presses Post themselves.
+func shareLinks(st *scan.Stats) string {
+	text := url.QueryEscape(PostText(st))
+	return fmt.Sprintf(`<a href="%s%s" target="_blank" rel="noopener">Post on X</a><a href="%s%s" target="_blank" rel="noopener">Post on LinkedIn</a>`,
+		xIntent, text, linkedInShare, text)
+}
+
+// The two places a share link may go; the story loads nothing from the network.
+const (
+	xIntent       = "https://x.com/intent/post?text="
+	linkedInShare = "https://www.linkedin.com/feed/?shareActive=true&text="
+)
 
 // writeReceipt lists every source with its span, then which months were measured
 // and which rebuilt, so anyone can check the posters against their own machine.

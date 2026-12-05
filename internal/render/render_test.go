@@ -146,13 +146,19 @@ func TestStoryIsOffline(t *testing.T) {
 	html := Story(fixture(), Opts{})
 	for _, bad := range []string{"http://", "https://"} {
 		for _, line := range strings.Split(html, "\n") {
-			if strings.Contains(line, bad) && !strings.Contains(line, "www.w3.org/2000/svg") {
+			rest := strings.NewReplacer("http://www.w3.org/2000/svg", "", xIntent, "", linkedInShare, "").Replace(line)
+			if strings.Contains(rest, bad) {
 				t.Errorf("story references the network: %s", strings.TrimSpace(line))
 			}
 		}
 	}
 	if !strings.Contains(html, "with 0 tokens") {
 		t.Error("story should say it was drawn with 0 tokens")
+	}
+	for _, loads := range []string{`src="http`, `url(http`, `fetch(`, `XMLHttpRequest`} {
+		if strings.Contains(html, loads) {
+			t.Errorf("story loads from the network: %s", loads)
+		}
 	}
 	if !strings.Contains(html, `class="wait sheet sheet-plumbing"`) {
 		t.Error("story should hold the animation until the sheet is in view")

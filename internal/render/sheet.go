@@ -88,7 +88,8 @@ func newSheet(id string, o Opts) *sheet { return newSheetSized(id, o, W, H) }
 
 // newSheetSized opens the SVG with the shared styles and defs, the paper and the drawing frame.
 // The animation classes run by default, so a sheet animates on its own (in a README);
-// the story adds class "wait" and removes it when the sheet scrolls into view.
+// the story adds class "wait" and removes it when the sheet scrolls into view. Setting
+// --t and --play:paused on the root shows the sheet t seconds in: export draws frames so.
 func newSheetSized(id string, o Opts, w, h int) *sheet {
 	p := o.paper(id)
 	s := &sheet{paper: p, id: id, w: w, h: h}
@@ -100,11 +101,12 @@ func newSheetSized(id string, o Opts, w, h int) *sheet {
 	s.WriteString(`.display{font-family:"Big Shoulders Display","Arial Narrow","Roboto Condensed",sans-serif;letter-spacing:-.02em}
 .hero{letter-spacing:-.03em}
 .body{font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
-.line{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.6s cubic-bezier(.6,0,.2,1) .2s forwards}
-.grow{transform-box:fill-box;transform-origin:left;transform:scaleX(0);animation:grow 1.1s cubic-bezier(.6,0,.2,1) calc(.2s + var(--i,0)*.12s) forwards}
-.cell{transform-box:fill-box;transform-origin:center;animation:cell .28s ease-out calc(var(--n)*4ms) both}
-.cell.s{animation:cell .28s ease-out calc(var(--n)*4ms) both,lit .35s ease-out calc(1.55s + var(--k)*12ms) both}
-.late{animation:show .4s ease-out 2.3s both}
+.line{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.6s cubic-bezier(.6,0,.2,1) calc(var(--d,.2s) - var(--t,0s)) forwards}
+.grow{transform-box:fill-box;transform-origin:left;transform:scaleX(0);animation:grow 1.1s cubic-bezier(.6,0,.2,1) calc(.2s + var(--i,0)*.12s - var(--t,0s)) forwards}
+.cell{transform-box:fill-box;transform-origin:center;animation:cell .28s ease-out calc(var(--n)*4ms - var(--t,0s)) both}
+.cell.s{animation:cell .28s ease-out calc(var(--n)*4ms - var(--t,0s)) both,lit .35s ease-out calc(1.55s + var(--k)*12ms - var(--t,0s)) both}
+.late{animation:show .4s ease-out calc(var(--d,2.3s) - var(--t,0s)) both}
+.line,.grow,.cell,.cell.s,.late{animation-play-state:var(--play,running)}
 .wait .line,.wait .grow{animation:none}
 .wait .cell,.wait .late{animation:none;opacity:0}
 @keyframes draw{to{stroke-dashoffset:0}}
