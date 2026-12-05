@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -25,6 +26,7 @@ var (
 	lines   []string
 	started = time.Now()
 	home    string
+	homeRe  *regexp.Regexp // home with either slash, and any case on Windows
 	uname   string
 	marks   = map[string]time.Time{}
 )
@@ -33,6 +35,7 @@ var (
 func Start(version, homeDir string, args []string) {
 	mu.Lock()
 	home = filepath.Clean(homeDir)
+	homeRe = homePattern(home)
 	if u, err := user.Current(); err == nil {
 		uname = u.Username
 		if i := strings.LastIndexAny(uname, `\/`); i >= 0 { // DOMAIN\name on Windows
@@ -46,6 +49,27 @@ func Start(version, homeDir string, args []string) {
 	zone, off := time.Now().Zone()
 	Printf("time zone: %s (UTC%+d)", zone, off/3600)
 	Printf("args: %s", strings.Join(redactArgs(args), " "))
+}
+
+// homePattern matches the home folder however it is written: with / or \ (or both,
+// as Git Bash passes them on Windows), and in any case on Windows.
+func homePattern(home string) *regexp.Regexp {
+	parts := strings.FieldsFunc(home, func(r rune) bool { return r == '/' || r == '\\' })
+	if len(parts) == 0 {
+		return nil
+	}
+	quoted := make([]string, len(parts))
+	for i, p := range parts {
+		quoted[i] = regexp.QuoteMeta(p)
+	}
+	pat := strings.Join(quoted, `[\\/]+`)
+	if strings.HasPrefix(home, "/") || strings.HasPrefix(home, `\`) {
+		pat = `[\\/]+` + pat
+	}
+	if runtime.GOOS == "windows" {
+		pat = "(?i)" + pat
+	}
+	return regexp.MustCompile(pat + `\b`)
 }
 
 // Printf adds one line, timed from the start of the run.
@@ -78,13 +102,15 @@ func End(name string) time.Duration {
 // Clean hides the home folder and the user name in s.
 func Clean(s string) string {
 	mu.Lock()
-	h, u := home, uname
+	re, u := homeRe, uname
 	mu.Unlock()
-	if h != "" && h != "." && h != string(filepath.Separator) {
-		s = strings.ReplaceAll(s, h, "~")
-		if runtime.GOOS == "windows" { // paths may arrive with either slash or case
-			s = strings.ReplaceAll(s, filepath.ToSlash(h), "~")
-		}
+	if re != nil {
+		s = re.ReplaceAllStringFunc(s, func(m string) string {
+			if strings.HasSuffix(m, "/") || strings.HasSuffix(m, `\`) {
+				return "~" + string(filepath.Separator)
+			}
+			return "~"
+		})
 	}
 	if len(u) >= 3 {
 		s = strings.ReplaceAll(s, u, "<user>")

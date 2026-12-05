@@ -31,3 +31,15 @@ func TestLogHidesHomeAndRepoNames(t *testing.T) {
 		}
 	}
 }
+
+func TestHomeWithMixedSlashes(t *testing.T) {
+	re := homePattern(`D:\a\_temp\home`)
+	for _, in := range []string{`D:\a\_temp/home`, `D:/a/_temp/home/x`, `D:\a\_temp\home\.claude`} {
+		if got := re.ReplaceAllString(in, "~"); got[0] != '~' {
+			t.Errorf("%s -> %s", in, got)
+		}
+	}
+	if got := homePattern("/home/jane").ReplaceAllString("/home/janet/x", "~"); got != "/home/janet/x" {
+		t.Errorf("a longer name that starts the same was hidden: %s", got)
+	}
+}
