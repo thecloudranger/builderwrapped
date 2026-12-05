@@ -23,7 +23,7 @@ func Vibes(st *scan.Stats, o Opts) string {
 	case 2, 3, 4, 5, 6:
 		caption = fmt.Sprintf("prompts across %d coding harnesses", len(hs))
 	}
-	top := s.hero("The vibes", commaInt(st.Prompts), caption, yellow)
+	top := s.hero(heroText{label: "The vibes", number: commaInt(st.Prompts), caption: caption, overprint: yellow})
 
 	if len(hs) > 0 {
 		s.harnessMix(hs, top)
@@ -32,9 +32,9 @@ func Vibes(st *scan.Stats, o Opts) string {
 		fact{fmt.Sprint(st.Models), "models used"},
 		fact{short(st.Tokens), "tokens in and out"},
 		fact{fmt.Sprintf("%d days", st.LongestStreak), "longest streak"},
-		fact{fmt.Sprint(st.ActiveDays), "active days"},
+		fact{fmt.Sprintf("×%d", st.Exploded.AbsolutelyRight), `"you're absolutely right"`},
 	)
-	return s.close(st, o, 1, "prompt log, token logs and shell history")
+	return s.close(st, o, "prompt log, token logs and shell history")
 }
 
 // harnessMix draws the split bar, then one callout per harness with its top model,

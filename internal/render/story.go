@@ -2,19 +2,60 @@ package render
 
 import (
 	"fmt"
+	"html"
 	"strings"
 
 	"github.com/thecloudranger/builderwrapped/internal/scan"
 )
+
+// page is one sheet of the story. A sheet appears only when the year has the data
+// to draw it honestly; otherwise it is left out and named as skipped.
+type page struct {
+	id, title string
+	draw      func(*scan.Stats, Opts) string
+	ready     func(*scan.Stats) bool
+}
+
+// pages is the story in reading order. A sheet's number ("2 of 4") is its place here.
+// It is a function, not a variable, because each sheet asks it for its own number.
+func pages() []page {
+	return []page{
+		{"vibes", "The vibes", Vibes, func(st *scan.Stats) bool { return st.Prompts > 0 }},
+		{"diary", "Site diary", Diary, func(st *scan.Stats) bool { return st.ActiveDays > 0 }},
+		{"plumbing", "The plumbing", Plumbing, func(st *scan.Stats) bool { return st.Commits > 0 }},
+		{"exploded", "What exploded", Exploded, func(*scan.Stats) bool { return true }},
+	}
+}
+
+// sheetNumber is a sheet's place in the story, counted from 1.
+func sheetNumber(id string) int {
+	for i, p := range pages() {
+		if p.id == id {
+			return i + 1
+		}
+	}
+	return 0
+}
+
+// Skipped names the sheets this year has no data for.
+func Skipped(st *scan.Stats) []string {
+	var out []string
+	for _, p := range pages() {
+		if !p.ready(st) {
+			out = append(out, p.title)
+		}
+	}
+	return out
+}
 
 // Receipt is the one line that says how the story was made: here, in seconds, with no model.
 func Receipt(st *scan.Stats) string {
 	return fmt.Sprintf("Drawn on your machine in %.0fs with 0 tokens. Nothing here was uploaded.", max(st.ReadSeconds, 1))
 }
 
-// Story wraps the sheets in one offline HTML file: no network, no external assets.
+// Story wraps the sheets in one offline HTML file (no network, no external assets),
+// followed by a receipt of where every number came from.
 func Story(st *scan.Stats, o Opts) string {
-	pages := []string{Vibes(st, o), Diary(st, o), Plumbing(st, o)}
 	var b strings.Builder
 	fmt.Fprintf(&b, `<!DOCTYPE html>
 <html lang="en">
@@ -27,21 +68,32 @@ func Story(st *scan.Stats, o Opts) string {
   html{background:%s;color:%s;font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
   body{min-height:100vh}
   header{max-width:1100px;margin:0 auto;padding:28px 24px 0;display:flex;justify-content:space-between;align-items:baseline;gap:16px}
-  header b{font-family:"Big Shoulders Display","Arial Narrow",sans-serif;font-size:28px;letter-spacing:-.01em}
+  header b,h2{font-family:"Big Shoulders Display","Arial Narrow",sans-serif;letter-spacing:-.01em}
+  header b{font-size:28px}
   header span{opacity:.75;font-size:14px}
   main{display:grid;gap:56px;justify-items:center;padding:40px 24px 96px}
   .sheet{width:min(92vw,calc(88vh*1080/1350));height:auto;display:block;box-shadow:0 30px 70px rgba(0,0,0,.45)}
+  .receipt{width:min(92vw,640px);font-size:15px;line-height:1.5}
+  .receipt h2{font-size:32px;margin-bottom:12px}
+  .receipt table{width:100%%;border-collapse:collapse;margin:12px 0 20px}
+  .receipt td{padding:7px 0;border-bottom:1px solid rgba(234,240,251,.18);vertical-align:top}
+  .receipt td+td{text-align:right;padding-left:16px}
+  .receipt .dim{opacity:.6}
+  .receipt p+p{margin-top:8px}
 </style>
 </head>
 <body>
 <header><b>builderwrapped</b><span>%s</span></header>
 <main>
-`, st.Year, FontFaceCSS(), navy, chalk, Receipt(st))
-	for _, s := range pages {
-		// Hold each sheet's animation until it scrolls into view.
-		b.WriteString(strings.Replace(s, `class="sheet `, `class="wait sheet `, 1))
-		b.WriteString("\n")
+`, st.Year, FontFaceCSS(), navy, chalk, html.EscapeString(Receipt(st)))
+	for _, p := range pages() {
+		if p.ready(st) {
+			// Hold each sheet's animation until it scrolls into view.
+			b.WriteString(strings.Replace(p.draw(st, o), `class="sheet `, `class="wait sheet `, 1))
+			b.WriteString("\n")
+		}
 	}
+	writeReceipt(&b, st)
 	b.WriteString(`</main>
 <script>
   const io = new IntersectionObserver(es => es.forEach(e => {
@@ -53,4 +105,41 @@ func Story(st *scan.Stats, o Opts) string {
 </html>
 `)
 	return b.String()
+}
+
+// writeReceipt lists every source with its span, then which months were measured
+// and which rebuilt, so anyone can check the posters against their own machine.
+func writeReceipt(b *strings.Builder, st *scan.Stats) {
+	e := html.EscapeString
+	b.WriteString(`<section class="receipt"><h2>Where these numbers come from</h2><table>`)
+	for _, s := range st.Sources {
+		detail := `<span class="dim">not found</span>`
+		if s.Found {
+			detail = fmt.Sprintf("%s · %s to %s", commaInt(s.Items), e(s.From), e(s.To))
+		}
+		fmt.Fprintf(b, "<tr><td>%s</td><td>%s</td></tr>", e(s.Name), detail)
+	}
+	b.WriteString(`</table>`)
+	var measured, rebuilt []string
+	for i, m := range st.Calendar() {
+		switch m.Confidence {
+		case scan.Measured:
+			measured = append(measured, monthName(i)[:3])
+		case scan.Rebuilt:
+			rebuilt = append(rebuilt, monthName(i)[:3])
+		}
+	}
+	fmt.Fprintf(b, "<p><b>Measured</b> from agent token logs: %s.</p>", listOr(measured))
+	fmt.Fprintf(b, "<p><b>Rebuilt</b> from prompt log, git and shell history, drawn hatched: %s.</p>", listOr(rebuilt))
+	if skipped := Skipped(st); len(skipped) > 0 {
+		fmt.Fprintf(b, "<p><b>Left out</b> for lack of data: %s.</p>", e(strings.Join(skipped, ", ")))
+	}
+	fmt.Fprintf(b, `<p class="dim">Prompt and code text never leave the scan: only counts and timestamps are kept. %s</p></section>`, e(Receipt(st)))
+}
+
+func listOr(xs []string) string {
+	if len(xs) == 0 {
+		return "none"
+	}
+	return strings.Join(xs, ", ")
 }

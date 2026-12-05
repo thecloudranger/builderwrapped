@@ -26,7 +26,7 @@ func Diary(st *scan.Stats, o Opts) string {
 	if st.LongestStreak > 1 {
 		s.streak(st, end)
 	}
-	return s.close(st, o, 2, "a day counts if you prompted, committed or started a harness")
+	return s.close(st, o, "a day counts if you prompted, committed or started a harness")
 }
 
 // Calendar geometry: six months to a row, weeks as columns starting on Monday.

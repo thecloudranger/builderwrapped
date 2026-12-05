@@ -26,6 +26,8 @@ func fixture() *scan.Stats {
 		StreakStart:   "2026-09-26",
 		StreakEnd:     "2026-11-15",
 		Days:          map[string]int{"2026-04-07": 3, "2026-04-08": 40, "2026-06-01": 0, "2026-09-26": 12, "2026-10-10": 200, "2026-11-15": 7},
+		ReposAlive:    23,
+		Exploded:      scan.Wreckage{DiskFree: 6.9e9, DiskTotal: 494e9, RiskyCommands: 464, UsageLimits: 2, NodeModules: 15, AbsolutelyRight: 25},
 		Harnesses: []scan.HarnessUse{
 			{Name: "Claude Code", Prompts: 7018, Models: []scan.ModelUse{{Harness: "Claude Code", Model: "claude-opus-5-5", Tokens: 156843451}}},
 			{Name: "OpenCode", Prompts: 228, Models: []scan.ModelUse{{Harness: "OpenCode", Model: "deepseek-v4.1-flash", Tokens: 24437296}}},
@@ -44,7 +46,7 @@ func fixture() *scan.Stats {
 // TestGolden pins each sheet's SVG. After an intended change, inspect the sheet and
 // run go test ./internal/render -update.
 func TestGolden(t *testing.T) {
-	for name, draw := range map[string]func(*scan.Stats, Opts) string{"vibes": Vibes, "diary": Diary, "plumbing": Plumbing} {
+	for name, draw := range map[string]func(*scan.Stats, Opts) string{"vibes": Vibes, "diary": Diary, "plumbing": Plumbing, "exploded": Exploded} {
 		got := draw(fixture(), Opts{Handle: "@tester"})
 		path := filepath.Join("testdata", name+".golden.svg")
 		if *update {
@@ -66,7 +68,7 @@ func TestGolden(t *testing.T) {
 
 func TestVibesNamesTopModelPerHarness(t *testing.T) {
 	svg := Vibes(fixture(), Opts{})
-	for _, want := range []string{"7,385", "prompts across 3 coding harnesses", "Opus 5.5", "DeepSeek V4.1", "GPT-5.6 Sol", "219M", "13", "51 days", "1 of 4", "OpenCode, Codex"} {
+	for _, want := range []string{"7,385", "prompts across 3 coding harnesses", "Opus 5.5", "DeepSeek V4.1", "GPT-5.6 Sol", "219M", "13", "51 days", "×25", "1 of 4", "OpenCode, Codex"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("vibes sheet missing %q", want)
 		}
@@ -84,6 +86,28 @@ func TestDiaryLightsTheStreak(t *testing.T) {
 	}
 	if n := strings.Count(svg, `class="cell`); n != 365 {
 		t.Errorf("%d day cells, want 365", n)
+	}
+}
+
+func TestExplodedReportsWreckage(t *testing.T) {
+	svg := Exploded(fixture(), Opts{})
+	for _, want := range []string{">6.9<tspan", ">GB</tspan>", "left on a 494 GB disk on wrap day", ">59<", "of 82 new repos", ">464<", "Demolition crew", "4 of 4"} {
+		if !strings.Contains(svg, want) {
+			t.Errorf("exploded sheet missing %q", want)
+		}
+	}
+}
+
+func TestVerdictTakesFirstMatchingTrade(t *testing.T) {
+	st := fixture()
+	st.Exploded.RiskyCommands = 0
+	st.ReposStarted, st.ReposAlive = 10, 9              // not a scaffolder
+	if got := verdict(st).name; got != "Site foreman" { // three harnesses
+		t.Errorf("verdict = %q, want Site foreman", got)
+	}
+	st.Harnesses = st.Harnesses[:1]
+	if got := verdict(st).name; got != "Bricklayer" { // 51-day streak
+		t.Errorf("verdict = %q, want Bricklayer", got)
 	}
 }
 

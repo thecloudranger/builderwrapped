@@ -23,7 +23,6 @@ const (
 	frame  = 48  // drawing frame inset
 	margin = 97  // content inset
 	stripH = 150 // title strip height
-	sheets = 4   // sheets in a full set, for "n of 4"
 )
 
 // Colors from design/tokens.css.
@@ -52,13 +51,14 @@ var (
 type sheet struct {
 	strings.Builder
 	paper
+	id string
 }
 
 // newSheet opens the SVG with the shared styles and defs, the paper and the drawing frame.
 // The animation classes run by default, so a sheet animates on its own (in a README);
 // the story adds class "wait" and removes it when the sheet scrolls into view.
 func newSheet(id string, p paper, o Opts) *sheet {
-	s := &sheet{paper: p}
+	s := &sheet{paper: p, id: id}
 	s.f(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" class="sheet sheet-%s" role="img" aria-label="builderwrapped: %s">`, W, H, W, H, id, id)
 	s.WriteString("<style>\n")
 	if o.EmbedFonts {
@@ -122,22 +122,40 @@ func (s *sheet) line(x1, y1, x2, y2, width int) {
 	s.f(`<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="%d"/>`, x1, y1, x2, y2, s.ink, width)
 }
 
+// heroText is the top of a sheet: act label, big number, caption.
+type heroText struct {
+	label, number, caption string
+	unit                   string // set smaller after the number, e.g. "GB"
+	color                  string // number color; the paper's ink when empty
+	overprint              string // a misregistered second impression, riso style
+}
+
 // hero writes the sheet's act label, its big number and a caption, spaced from the
-// number's size so the comma's tail never reaches the caption. With an overprint
-// color the number gets a misregistered second impression, riso style. It returns
-// the y below the caption, where the sheet's content can start.
-func (s *sheet) hero(label, number, caption, overprint string) (contentTop int) {
+// number's size so the comma's tail never reaches the caption. It returns the y
+// below the caption, where the sheet's content can start.
+func (s *sheet) hero(h heroText) (contentTop int) {
 	const labelY, numberSize, captionSize = 160, 335, 39
 	numberY := labelY + numberSize*9/10              // cap height of Big Shoulders is ~0.8em
 	captionY := numberY + numberSize/5 + captionSize // clear the comma's descender
-	s.text(margin, labelY, 45, "display", 700, label)
-	if overprint != "" {
-		s.text(margin+5, numberY+9, numberSize, "display hero", 900, number, `fill="`+overprint+`"`)
-		s.text(margin-6, numberY, numberSize, "display hero", 900, number, `style="mix-blend-mode:multiply"`)
-	} else {
-		s.text(margin-6, numberY, numberSize, "display hero", 900, number)
+	s.text(margin, labelY, 45, "display", 700, h.label)
+	number := func(x, y int, attrs string) {
+		unit := ""
+		if h.unit != "" {
+			unit = fmt.Sprintf(`<tspan font-size="%d" dx="12">%s</tspan>`, numberSize*2/5, html.EscapeString(h.unit))
+		}
+		s.f(`<text x="%d" y="%d" class="display hero" font-size="%d" font-weight="900" %s>%s%s</text>`,
+			x, y, numberSize, attrs, html.EscapeString(h.number), unit)
 	}
-	below := s.wrap(margin, captionY, captionSize, "body", 400, caption, 44)
+	switch {
+	case h.overprint != "":
+		number(margin+5, numberY+9, `fill="`+h.overprint+`"`)
+		number(margin-6, numberY, `style="mix-blend-mode:multiply"`)
+	case h.color != "":
+		number(margin-6, numberY, `fill="`+h.color+`"`)
+	default:
+		number(margin-6, numberY, "")
+	}
+	below := s.wrap(margin, captionY, captionSize, "body", 400, h.caption, 44)
 	return below + 40
 }
 
@@ -157,7 +175,7 @@ func (s *sheet) facts(fs ...fact) {
 }
 
 // close draws the title strip, the signature element of every sheet, and ends the SVG.
-func (s *sheet) close(st *scan.Stats, o Opts, n int, source string) string {
+func (s *sheet) close(st *scan.Stats, o Opts, source string) string {
 	y0 := H - frame - stripH
 	x0, x1 := frame, W-frame
 	ratios := []float64{1.45, 1.55, 1.8, .75, .75}
@@ -186,7 +204,7 @@ func (s *sheet) close(st *scan.Stats, o Opts, n int, source string) string {
 	for i, col := range []struct{ key, value string }{
 		{"Harnesses", harnessList(st)},
 		{"Source", source},
-		{"Sheet", fmt.Sprintf("%d of %d", n, sheets)},
+		{"Sheet", fmt.Sprintf("%d of %d", sheetNumber(s.id), len(pages()))},
 		{"Scale", "1 : 1 yr"},
 	} {
 		c := cols[i+1] + pad

@@ -72,12 +72,24 @@ var harnessCmd = map[string]string{
 
 var zshLine = regexp.MustCompile(`^: (\d+):\d+;(.*)$`)
 
-// shellLaunches reads zsh extended history and fish history. Bash history has no
+// shellResult is what shell history says about the year.
+type shellResult struct {
+	Launches []Launch
+	Risky    int // commands matching riskyCmd
+}
+
+// shellHistory reads zsh extended history and fish history. Bash history has no
 // timestamps by default, so it is skipped.
-func shellLaunches(o Options) ([]Launch, Source) {
+func shellHistory(o Options) (shellResult, Source) {
 	src := Source{Name: "Shell history"}
-	var out []Launch
+	var res shellResult
 	add := func(ts int64, cmd string) {
+		if !inYear(time.Unix(ts, 0), o) {
+			return
+		}
+		if riskyCmd.MatchString(cmd) {
+			res.Risky++
+		}
 		fields := strings.Fields(cmd)
 		if len(fields) == 0 {
 			return
@@ -96,10 +108,7 @@ func shellLaunches(o Options) ([]Launch, Source) {
 		if !ok {
 			return
 		}
-		t := time.Unix(ts, 0)
-		if inYear(t, o) {
-			out = append(out, Launch{tool, t})
-		}
+		res.Launches = append(res.Launches, Launch{tool, time.Unix(ts, 0)})
 	}
 	if f, err := os.Open(filepath.Join(o.Home, ".zsh_history")); err == nil {
 		src.Found = true
@@ -129,13 +138,13 @@ func shellLaunches(o Options) ([]Launch, Source) {
 		}
 		f.Close()
 	}
-	src.Items = len(out)
-	ts := make([]time.Time, len(out))
-	for i, l := range out {
+	src.Items = len(res.Launches)
+	ts := make([]time.Time, len(res.Launches))
+	for i, l := range res.Launches {
 		ts[i] = l.At
 	}
 	span(&src, ts, o.Loc)
-	return out, src
+	return res, src
 }
 
 // GitResult holds what git says about the year.
@@ -143,6 +152,7 @@ type GitResult struct {
 	Commits    []time.Time
 	RepoStarts []time.Time
 	Alive      int
+	NodeModule int // repos with a node_modules folder still on disk
 }
 
 // Folders under Home where people keep repos.
@@ -165,6 +175,9 @@ func gitActivity(o Options) (GitResult, Source) {
 	global := strings.ToLower(strings.TrimSpace(gitOut(o.Home, "config", "--global", "user.email")))
 	cutoff := time.Now().AddDate(0, 0, -30)
 	for _, repo := range repos {
+		if fi, err := os.Stat(filepath.Join(repo, "node_modules")); err == nil && fi.IsDir() {
+			res.NodeModule++
+		}
 		emails := map[string]bool{}
 		if global != "" {
 			emails[global] = true

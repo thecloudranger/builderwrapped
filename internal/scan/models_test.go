@@ -88,3 +88,40 @@ insert into message values ('3','s',` + ms("2025-10-01T10:00:00Z") + `,0,'{"role
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+func TestTranscriptsCountWreckage(t *testing.T) {
+	h := t.TempDir()
+	reply := func(id, text, cmd string) string {
+		return `{"type":"assistant","timestamp":"2026-11-27T10:00:00Z","message":{"id":"` + id + `","model":"claude-opus-5-5","content":[{"type":"text","text":"` + text + `"},{"type":"tool_use","id":"toolu_` + id + `","name":"Bash","input":{"command":"` + cmd + `"}}],"usage":{"input_tokens":1,"output_tokens":1}}}` + "\n"
+	}
+	limit := `{"type":"system","subtype":"informational","content":"Usage limit reached · set to continue automatically at 9:40pm","timestamp":"2026-12-04T17:58:34Z"}` + "\n"
+	body := reply("msg_1", "You're absolutely right, sorry.", "rm -rf build") +
+		reply("msg_2", "Done.", "ls -la") +
+		reply("msg_3", "you're absolutely right", `git push --force origin main`) +
+		reply("msg_3", "you're absolutely right", `git push --force origin main`) + // copied by a resumed session
+		limit + limit // repeated while the session waits
+	write(t, filepath.Join(h, ".claude", "projects", "-x", "s.jsonl"), body)
+	f := readTranscripts(opts(h), "")
+	w := f.wreck
+	if w.AbsolutelyRight != 2 || w.RiskyCommands != 2 || w.UsageLimits != 1 {
+		t.Errorf("got %+v; want 2 absolutely right, 2 risky, 1 usage limit", w)
+	}
+}
+
+func TestRiskyCmd(t *testing.T) {
+	for cmd, want := range map[string]bool{
+		"rm -rf node_modules":            true,
+		"rm -fr /tmp/x":                  true,
+		"sudo rm -Rrf x":                 true,
+		"git reset --hard HEAD~1":        true,
+		"git push -f origin main":        true,
+		"git push origin main --force":   true,
+		"rm file.txt":                    false,
+		"git reset --soft HEAD~1":        false,
+		"git push origin feature/format": false,
+	} {
+		if got := riskyCmd.MatchString(cmd); got != want {
+			t.Errorf("riskyCmd(%q) = %v, want %v", cmd, got, want)
+		}
+	}
+}

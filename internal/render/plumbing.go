@@ -23,7 +23,7 @@ func Plumbing(st *scan.Stats, o Opts) string {
 	if first := firstNonZero(commits[:]); first >= 0 {
 		caption = fmt.Sprintf("commits since %s, across %d new repos", monthName(first), st.ReposStarted)
 	}
-	top := s.hero("The plumbing", commaInt(st.Commits), caption, "")
+	top := s.hero(heroText{label: "The plumbing", number: commaInt(st.Commits), caption: caption})
 
 	// Chart: one column per month.
 	const x0, x1, base = margin, W - margin, 1030
@@ -77,7 +77,7 @@ func Plumbing(st *scan.Stats, o Opts) string {
 	s.f(`<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="6"/>`, margin+590, ly-7, margin+630, ly-7, yellow)
 	s.text(margin+642, ly, 25, "body", 400, "prompts")
 
-	return s.close(st, o, 3, "rebuilt from prompt log, git and shell history")
+	return s.close(st, o, "rebuilt from prompt log, git and shell history")
 }
 
 func confLabel(c scan.Confidence) string {

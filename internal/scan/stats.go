@@ -73,6 +73,8 @@ type Stats struct {
 	Launches     map[string]int `json:"launches"`
 	Harness      string         `json:"harness_of_the_year"`
 
+	Exploded Wreckage `json:"exploded"`
+
 	Harnesses []HarnessUse `json:"harnesses"` // in reading order
 	Tokens    int64        `json:"tokens"`    // fresh input + output, all harnesses
 	Models    int          `json:"models"`    // distinct harness/model pairs
@@ -123,6 +125,7 @@ func Run(o Options) (*Stats, error) {
 			promptDays[d]++
 			st.HourCounts[t.In(o.Loc).Hour()]++
 		}
+		st.Exploded.add(u.wreck)
 		if h := u.harness(r.name); src.Found || h.Tokens > 0 {
 			st.Harnesses = append(st.Harnesses, h)
 			st.Prompts += h.Prompts
@@ -133,9 +136,10 @@ func Run(o Options) (*Stats, error) {
 
 	// Shell history: how often each harness was started.
 	o.start("Shell history")
-	launches, src := shellLaunches(o)
+	shell, src := shellHistory(o)
 	st.add(o, src)
-	for _, l := range launches {
+	st.Exploded.RiskyCommands += shell.Risky // added to the agents' own, counted with the transcripts
+	for _, l := range shell.Launches {
 		month(l.At).Launches[l.Tool]++
 		st.Launches[l.Tool]++
 		days[l.At.In(o.Loc).Format("2006-01-02")] += 0 // an active day even without prompts
@@ -155,6 +159,8 @@ func Run(o Options) (*Stats, error) {
 		st.ReposStarted++
 	}
 	st.ReposAlive = g.Alive
+	st.Exploded.NodeModules = g.NodeModule
+	st.Exploded.DiskFree, st.Exploded.DiskTotal = disk(o.Home)
 
 	// Months with token logs on disk are measured; the rest are rebuilt from activity.
 	o.start("Agent token logs")

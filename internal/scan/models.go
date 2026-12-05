@@ -2,13 +2,11 @@ package scan
 
 import (
 	"bufio"
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"time"
@@ -40,10 +38,12 @@ func (h HarnessUse) Top() (ModelUse, bool) {
 	return h.Models[0], true
 }
 
-// usage is what a harness reader finds: when each prompt was typed, and tokens per model.
+// usage is what a harness reader finds: when each prompt was typed, tokens per model,
+// and anything that went wrong along the way.
 type usage struct {
 	prompts []time.Time
 	tokens  map[string]int64
+	wreck   Wreckage
 }
 
 // harnessReaders are the coding harnesses builderwrapped understands. Adding one
@@ -88,11 +88,10 @@ func claudeUsage(o Options) (usage, Source) {
 			TokensByModel map[string]int64 `json:"tokensByModel"`
 		} `json:"dailyModelTokens"`
 	}
-	data, err := os.ReadFile(filepath.Join(o.Home, ".claude", "stats-cache.json"))
-	if err != nil || json.Unmarshal(data, &cache) != nil {
-		return u, src
-	}
 	cacheEnd := ""
+	if data, err := os.ReadFile(filepath.Join(o.Home, ".claude", "stats-cache.json")); err == nil {
+		json.Unmarshal(data, &cache) // a broken cache just means no cached days
+	}
 	for _, d := range cache.DailyModelTokens {
 		if t, err := time.ParseInLocation("2006-01-02", d.Date, o.Loc); err == nil && t.Year() == o.Year {
 			for m, n := range d.TokensByModel {
@@ -102,64 +101,12 @@ func claudeUsage(o Options) (usage, Source) {
 		cacheEnd = max(cacheEnd, d.Date)
 	}
 	// The cache can stop updating; transcripts cover the days after it.
-	for m, n := range claudeTranscriptTokens(o, cacheEnd) {
+	t := readTranscripts(o, cacheEnd)
+	for m, n := range t.tokens {
 		u.tokens[m] += n
 	}
+	u.wreck = t.wreck
 	return u, src
-}
-
-var (
-	reMsgID = regexp.MustCompile(`"id":"(msg_[^"]+)"`)
-	reModel = regexp.MustCompile(`"model":"([^"<]+)"`)
-	reTS    = regexp.MustCompile(`"timestamp":"([^"]+)"`)
-	reUsage = map[string]*regexp.Regexp{
-		"input":  regexp.MustCompile(`"usage":\{"input_tokens":(\d+)`),
-		"create": regexp.MustCompile(`"usage":\{[^}]*?"cache_creation_input_tokens":(\d+)`),
-		"output": regexp.MustCompile(`"usage":\{[^}]*?"output_tokens":(\d+)`),
-	}
-)
-
-// claudeTranscriptTokens adds up assistant replies in Claude Code transcripts dated
-// after `after` (YYYY-MM-DD). Lines can hold whole files, so it matches the few
-// fields it needs instead of decoding JSON, and skips every line that is not a reply.
-// A reply split over several lines repeats its message id; it is counted once.
-func claudeTranscriptTokens(o Options, after string) map[string]int64 {
-	out := map[string]int64{}
-	seen := map[string]bool{}
-	files, _ := filepath.Glob(filepath.Join(o.Home, ".claude", "projects", "*", "*.jsonl"))
-	nested, _ := filepath.Glob(filepath.Join(o.Home, ".claude", "projects", "*", "*", "*.jsonl"))
-	marker := []byte(`"type":"assistant"`)
-	for _, f := range append(files, nested...) {
-		if fi, err := os.Stat(f); err != nil || fi.ModTime().Format("2006-01-02") <= after {
-			continue // last written before the cache ended: the cache has it
-		}
-		forEachLine(f, func(line []byte) {
-			if !bytes.Contains(line, marker) {
-				return
-			}
-			id, ts := match(reMsgID, line), match(reTS, line)
-			if id == "" || seen[id] || len(ts) < 10 || ts[:10] <= after || ts[:4] != strconv.Itoa(o.Year) {
-				return
-			}
-			seen[id] = true
-			var n int64
-			for _, re := range reUsage {
-				v, _ := strconv.ParseInt(match(re, line), 10, 64)
-				n += v
-			}
-			out[match(reModel, line)] += n
-		})
-	}
-	delete(out, "")
-	delete(out, "<synthetic>")
-	return out
-}
-
-func match(re *regexp.Regexp, b []byte) string {
-	if m := re.FindSubmatch(b); m != nil {
-		return string(m[1])
-	}
-	return ""
 }
 
 // codexUsage reads Codex session logs. Each turn_context names the model for the
