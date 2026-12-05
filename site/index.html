@@ -44,7 +44,8 @@
     background-size: 32px 32px; }
   .site .wrap { position: relative; padding-top: 28px; padding-bottom: 96px; }
   .nav { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; margin-bottom: 88px; }
-  .wordmark { font-family: var(--font-display); font-weight: 900; font-size: var(--t-28); letter-spacing: -0.01em; text-decoration: none; }
+  .wordmark { font-family: var(--font-display); font-weight: 900; font-size: var(--t-28); letter-spacing: -0.02em; text-decoration: underline var(--hivis) 3px; text-underline-offset: 7px; }
+  .wordmark:hover { text-decoration-thickness: 3px; }
   .nav ul { display: flex; gap: 28px; list-style: none; margin: 0; padding: 0; }
   .hero { display: grid; grid-template-columns: 7fr 5fr; gap: 48px; align-items: end; }
   .hero h1 { font-size: clamp(76px, 11vw, 168px); line-height: .96; }
@@ -124,6 +125,7 @@
   .strip div:last-child { border-right: 0; }
   .strip dt { font-size: var(--t-12); opacity: .75; margin-bottom: 6px; }
   .strip dd { margin: 0; }
+  .strip .lockup { text-decoration: underline var(--hivis) 3px; text-underline-offset: 6px; letter-spacing: -0.02em; }
   .strip .big { font-family: var(--font-display); font-weight: 900; font-size: var(--t-28); line-height: 1; letter-spacing: -0.01em; }
 
   @media (max-width: 960px) {
@@ -278,7 +280,7 @@
 
 <footer class="strip">
   <dl>
-    <div><dt>Project</dt><dd class="big">builderwrapped</dd><dd>Your year as an AI builder</dd></div>
+    <div><dt>Project</dt><dd class="big lockup">builderwrapped</dd><dd>Your year as an AI builder</dd></div>
     <div><dt>Source</dt><dd><a href="https://github.com/thecloudranger/builderwrapped">GitHub</a></dd><dd><a href="https://github.com/thecloudranger/builderwrapped/blob/main/CHANGELOG.md">Changelog</a></dd></div>
     <div><dt>Something wrong?</dt><dd>Run <code>builderwrapped --debug</code> and attach the log to an <a href="https://github.com/thecloudranger/builderwrapped/issues">issue</a></dd></div>
     <div><dt>License</dt><dd class="big">MIT</dd></div>

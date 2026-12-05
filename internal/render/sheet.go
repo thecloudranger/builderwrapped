@@ -149,6 +149,21 @@ func (s *sheet) wrap(x, y, size int, font string, weight int, str string, perLin
 	return y
 }
 
+// lockup draws the wordmark as the teaser and site set it: "builderwrapped" in Big
+// Shoulders Black, a hi-vis rule under it, and the year beside it. The word is fitted
+// to a fixed width so the rule always matches it, whatever font the viewer falls back to.
+func (s *sheet) lockup(x, baseline, size, year int) {
+	w := size * 48 / 10
+	s.f(`<text x="%d" y="%d" class="display" font-size="%d" font-weight="900" textLength="%d" lengthAdjust="spacingAndGlyphs">builderwrapped</text>`,
+		x, baseline, size, w)
+	rule := hivis
+	if s.bg == pink { // hi-vis disappears on riso pink; the ink rule still reads as the lockup
+		rule = s.ink
+	}
+	s.f(`<rect x="%d" y="%d" width="%d" height="%d" fill="%s"/>`, x, baseline+size/5, w, max(3, size/9), rule)
+	s.text(x+w+size/3, baseline, size, "display", 900, fmt.Sprint(year))
+}
+
 func (s *sheet) rect(x, y, w, h int, fill string, stroke int) {
 	s.f(`<rect x="%d" y="%d" width="%d" height="%d" fill="%s" stroke="%s" stroke-width="%d"/>`, x, y, w, h, fill, s.ink, stroke)
 }
@@ -239,7 +254,7 @@ func (s *sheet) close(st *scan.Stats, o Opts, source string) string {
 		handle = "builder"
 	}
 	s.text(cols[0]+pad, mid+4, 38, "display", 700, handle)
-	s.text(cols[0]+pad, mid+34, 20, "body", 400, fmt.Sprintf("Builder wrapped %d", st.Year))
+	s.lockup(cols[0]+pad, mid+32, 22, st.Year)
 	harnesses := harnessList(st)
 	if len(harnesses) > 24 && s.w > W { // the wide card has room for one line only
 		harnesses = fmt.Sprintf("%d harnesses", len(st.Harnesses))

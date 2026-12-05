@@ -14,10 +14,12 @@ const cardW, cardH = 1200, 675
 func Cover(st *scan.Stats, o Opts) string {
 	s := newSheetSized("cover", o, cardW, cardH)
 	const split = 640 // left column ends, chart begins
-	s.text(margin, 120, 30, "display", 700, fmt.Sprintf("Builder wrapped %d", st.Year))
-	// The number and what it counts read as one unit: "4,955 prompts".
-	s.text(margin-4, 285, 190, "display hero", 900, commaInt(st.Prompts))
-	s.text(margin, 352, 40, "display", 700, "prompts")
+	s.lockup(margin, 118, 36, st.Year)
+	// The number and what it counts sit on one baseline: "4,955 prompts".
+	n := commaInt(st.Prompts)
+	size := heroFit(n, split-margin-24)
+	s.f(`<text x="%d" y="%d" class="display hero" font-size="%d" font-weight="900">%s<tspan class="display" font-size="%d" font-weight="700" dx="%d">prompts</tspan></text>`,
+		margin-4, 316, size, n, 46, 14)
 
 	// The rest of the year as a row of facts, each number over its label.
 	type item struct{ value, label string }
@@ -31,8 +33,8 @@ func Cover(st *scan.Stats, o Opts) string {
 	colW := (split - margin) / 3
 	for i, f := range facts {
 		x := margin + i*colW
-		s.text(x, 424, 54, "display", 900, f.value)
-		s.text(x, 452, 20, "body", 400, f.label)
+		s.text(x, 410, 54, "display", 900, f.value)
+		s.text(x, 440, 20, "body", 400, f.label)
 	}
 
 	s.monthChart(st.Calendar(), split+40, cardW-margin, 150, cardH-frame-stripH-60, 22)
@@ -72,4 +74,20 @@ func noun(n int, word string) string {
 		return word
 	}
 	return word + "s"
+}
+
+// heroFit picks the hero number's size so the number and the word after it fit width.
+// Big Shoulders Black digits run about 0.4em wide and a comma about 0.2em; "prompts" at
+// 46px is about 150px.
+func heroFit(n string, width int) int {
+	em := 0.0
+	for _, r := range n {
+		if r == ',' {
+			em += .2
+		} else {
+			em += .4
+		}
+	}
+	size := int(float64(width-14-150) / em)
+	return min(size, 200)
 }
