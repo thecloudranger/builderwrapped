@@ -68,6 +68,10 @@ func Run(home, outDir string) Result {
 	for _, h := range harness {
 		if exists(h.path) {
 			found++
+			if _, err := exec.LookPath("sqlite3"); h.name == "OpenCode" && err != nil {
+				add(h.name, Skip, "found, but reading it needs the sqlite3 command")
+				continue
+			}
 			add(h.name, OK, tilde(h.path))
 		} else {
 			add(h.name, Skip, h.missing)

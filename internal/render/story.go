@@ -9,7 +9,7 @@ import (
 
 // Story wraps the sheets in one offline HTML file: no network, no external assets.
 func Story(st *scan.Stats, o Opts) string {
-	sheets := []string{Plumbing(st, o)}
+	pages := []string{Vibes(st, o), Plumbing(st, o)}
 	var b strings.Builder
 	fmt.Fprintf(&b, `<!DOCTYPE html>
 <html lang="en">
@@ -32,7 +32,7 @@ func Story(st *scan.Stats, o Opts) string {
 <header><b>builderwrapped</b><span>Made on your machine. Nothing here was uploaded.</span></header>
 <main>
 `, st.Year, FontFaceCSS(), navy, chalk)
-	for _, s := range sheets {
+	for _, s := range pages {
 		// Hold each sheet's animation until it scrolls into view.
 		b.WriteString(strings.Replace(s, `class="sheet `, `class="wait sheet `, 1))
 		b.WriteString("\n")

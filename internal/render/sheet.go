@@ -1,0 +1,249 @@
+// Package render draws the sheets as self-contained SVG and wraps them in an offline HTML story.
+package render
+
+import (
+	"fmt"
+	"html"
+	"strings"
+
+	"github.com/thecloudranger/builderwrapped/internal/scan"
+)
+
+// Opts are the presentation choices that are not in the stats.
+type Opts struct {
+	Handle string // shown in the title strip, e.g. "@_cloudranger"
+	// EmbedFonts inlines the fonts into each SVG, for sheets used on their own
+	// (README, wall). The story inlines them once in its <head> instead.
+	EmbedFonts bool
+}
+
+// Sheet geometry, in SVG user units (1 unit = 1 px at 1080×1350).
+const (
+	W, H   = 1080, 1350
+	frame  = 48  // drawing frame inset
+	margin = 97  // content inset
+	stripH = 150 // title strip height
+	sheets = 4   // sheets in a full set, for "n of 4"
+)
+
+// Colors from design/tokens.css.
+const (
+	cyanotype = "#1D3FA8"
+	chalk     = "#EAF0FB"
+	navy      = "#0C1838"
+	yellow    = "#FFE14D"
+	pink      = "#FF3D8B"
+)
+
+// paper is a sheet's stock: background, ink, and whether it carries the blueprint grid.
+type paper struct {
+	bg, ink string
+	grid    bool
+}
+
+var (
+	cyanotypePaper = paper{cyanotype, chalk, true}
+	risoPaper      = paper{pink, navy, false}
+)
+
+// sheet is one poster being drawn. Text and lines take the paper's ink unless told otherwise.
+type sheet struct {
+	strings.Builder
+	paper
+}
+
+// newSheet opens the SVG with the shared styles and defs, the paper and the drawing frame.
+// The animation classes run by default, so a sheet animates on its own (in a README);
+// the story adds class "wait" and removes it when the sheet scrolls into view.
+func newSheet(id string, p paper, o Opts) *sheet {
+	s := &sheet{paper: p}
+	s.f(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" class="sheet sheet-%s" role="img" aria-label="builderwrapped: %s">`, W, H, W, H, id, id)
+	s.WriteString("<style>\n")
+	if o.EmbedFonts {
+		s.WriteString(FontFaceCSS())
+	}
+	s.WriteString(`.display{font-family:"Big Shoulders Display","Arial Narrow","Roboto Condensed",sans-serif;letter-spacing:-.02em}
+.hero{letter-spacing:-.03em}
+.body{font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+.line{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.6s cubic-bezier(.6,0,.2,1) .2s forwards}
+.grow{transform-box:fill-box;transform-origin:left;transform:scaleX(0);animation:grow 1.1s cubic-bezier(.6,0,.2,1) calc(.2s + var(--i,0)*.12s) forwards}
+.wait .line,.wait .grow{animation:none}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes grow{to{transform:none}}
+@media (prefers-reduced-motion:reduce){.line,.grow{animation:none;stroke-dashoffset:0;transform:none}}
+</style>`)
+	s.f(`<defs><pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="10" stroke="%s" stroke-width="3"/></pattern>`, p.ink)
+	s.f(`<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="%s" stroke-opacity=".12" stroke-width="1"/></pattern></defs>`, p.ink)
+	s.f(`<rect width="%d" height="%d" fill="%s"/>`, W, H, p.bg)
+	if p.grid {
+		s.f(`<rect width="%d" height="%d" fill="url(#grid)"/>`, W, H)
+	}
+	s.f(`<g fill="%s" stroke="none">`, p.ink)
+	s.rect(frame, frame, W-2*frame, H-2*frame, "none", 2)
+	for _, c := range [][2]int{{31, 31}, {W - 31, 31}, {31, H - 31}, {W - 31, H - 31}} {
+		s.f(`<path d="M%d %dv32M%d %dh32" stroke="%s" stroke-width="2"/>`, c[0], c[1]-16, c[0]-16, c[1], p.ink)
+	}
+	return s
+}
+
+// f writes formatted markup.
+func (s *sheet) f(format string, a ...any) { fmt.Fprintf(s, format, a...) }
+
+// text writes one line. font is a class list: "display", "display hero" or "body".
+func (s *sheet) text(x, y, size int, font string, weight int, str string, attrs ...string) {
+	s.f(`<text x="%d" y="%d" class="%s" font-size="%d" font-weight="%d" %s>%s</text>`,
+		x, y, font, size, weight, strings.Join(attrs, " "), html.EscapeString(str))
+}
+
+// wrap writes str over as many lines as it needs, at most perLine characters each,
+// and returns the y below the last line.
+func (s *sheet) wrap(x, y, size int, font string, weight int, str string, perLine int) int {
+	for _, line := range wrapWords(str, perLine) {
+		s.text(x, y, size, font, weight, line)
+		y += size * 6 / 5
+	}
+	return y
+}
+
+func (s *sheet) rect(x, y, w, h int, fill string, stroke int) {
+	s.f(`<rect x="%d" y="%d" width="%d" height="%d" fill="%s" stroke="%s" stroke-width="%d"/>`, x, y, w, h, fill, s.ink, stroke)
+}
+
+func (s *sheet) line(x1, y1, x2, y2, width int) {
+	s.f(`<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="%d"/>`, x1, y1, x2, y2, s.ink, width)
+}
+
+// hero writes the sheet's act label, its big number and a caption, spaced from the
+// number's size so the comma's tail never reaches the caption. With an overprint
+// color the number gets a misregistered second impression, riso style. It returns
+// the y below the caption, where the sheet's content can start.
+func (s *sheet) hero(label, number, caption, overprint string) (contentTop int) {
+	const labelY, numberSize, captionSize = 160, 335, 39
+	numberY := labelY + numberSize*9/10              // cap height of Big Shoulders is ~0.8em
+	captionY := numberY + numberSize/5 + captionSize // clear the comma's descender
+	s.text(margin, labelY, 45, "display", 700, label)
+	if overprint != "" {
+		s.text(margin+5, numberY+9, numberSize, "display hero", 900, number, `fill="`+overprint+`"`)
+		s.text(margin-6, numberY, numberSize, "display hero", 900, number, `style="mix-blend-mode:multiply"`)
+	} else {
+		s.text(margin-6, numberY, numberSize, "display hero", 900, number)
+	}
+	below := s.wrap(margin, captionY, captionSize, "body", 400, caption, 44)
+	return below + 40
+}
+
+// fact is one figure in a sheet's bottom row.
+type fact struct{ value, label string }
+
+// facts writes a row of figures above the title strip, under a rule.
+func (s *sheet) facts(fs ...fact) {
+	const top = H - frame - stripH - 190
+	s.line(margin, top, W-margin, top, 2)
+	colW := (W - 2*margin) / len(fs)
+	for i, f := range fs {
+		x := margin + i*colW
+		s.text(x, top+95, fitSize(f.value, colW-16, 74), "display", 900, f.value)
+		s.text(x, top+132, 24, "body", 400, f.label)
+	}
+}
+
+// close draws the title strip, the signature element of every sheet, and ends the SVG.
+func (s *sheet) close(st *scan.Stats, o Opts, n int, source string) string {
+	y0 := H - frame - stripH
+	x0, x1 := frame, W-frame
+	ratios := []float64{1.45, 1.55, 1.8, .75, .75}
+	var total float64
+	for _, r := range ratios {
+		total += r
+	}
+	s.line(x0, y0, x1, y0, 2)
+	x := float64(x0)
+	cols := make([]int, len(ratios))
+	for i, r := range ratios {
+		cols[i] = int(x)
+		x += r / total * float64(x1-x0)
+		if i < len(ratios)-1 {
+			s.line(int(x), y0, int(x), H-frame, 2)
+		}
+	}
+	const pad = 18
+	mid := y0 + stripH/2
+	handle := o.Handle
+	if handle == "" {
+		handle = "builder"
+	}
+	s.text(cols[0]+pad, mid+4, 38, "display", 700, handle)
+	s.text(cols[0]+pad, mid+34, 20, "body", 400, fmt.Sprintf("Builder wrapped %d", st.Year))
+	for i, col := range []struct{ key, value string }{
+		{"Harnesses", harnessList(st)},
+		{"Source", source},
+		{"Sheet", fmt.Sprintf("%d of %d", n, sheets)},
+		{"Scale", "1 : 1 yr"},
+	} {
+		c := cols[i+1] + pad
+		s.text(c, mid-22, 17, "body", 400, col.key, `opacity=".75"`)
+		if i < 2 {
+			colW := cols[i+2] - cols[i+1] - 2*pad
+			s.wrap(c, mid+8, 21, "body", 400, col.value, colW*19/(21*10)) // Instrument Sans: ~0.53em a character
+		} else {
+			s.text(c, mid+22, 36, "display", 700, col.value)
+		}
+	}
+	s.WriteString(`</g></svg>`)
+	return s.String()
+}
+
+func harnessList(st *scan.Stats) string {
+	var names []string
+	for _, h := range st.Harnesses {
+		names = append(names, h.Name)
+	}
+	if len(names) == 0 {
+		return "none found"
+	}
+	return strings.Join(names, ", ")
+}
+
+func wrapWords(s string, perLine int) []string {
+	var lines []string
+	var line string
+	for _, w := range strings.Fields(s) {
+		if line != "" && len(line)+1+len(w) > perLine {
+			lines = append(lines, line)
+			line = ""
+		}
+		if line != "" {
+			line += " "
+		}
+		line += w
+	}
+	if line != "" {
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+func commaInt(n int) string {
+	s := fmt.Sprint(n)
+	for i := len(s) - 3; i > 0; i -= 3 {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
+// short writes big numbers the way people say them: 218,694,978 is "219M".
+func short(n int64) string {
+	switch {
+	case n >= 1e9:
+		return fmt.Sprintf("%.1fB", float64(n)/1e9)
+	case n >= 1e6:
+		return fmt.Sprintf("%.0fM", float64(n)/1e6)
+	case n >= 1e4:
+		return fmt.Sprintf("%.0fK", float64(n)/1e3)
+	}
+	return commaInt(int(n))
+}
+
+func monthName(i int) string {
+	return [12]string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}[i]
+}

@@ -15,9 +15,19 @@ var update = flag.Bool("update", false, "rewrite golden files")
 
 func fixture() *scan.Stats {
 	return &scan.Stats{
-		Year:         2026,
-		Commits:      2152,
-		ReposStarted: 82,
+		Year:          2026,
+		Commits:       2152,
+		ReposStarted:  82,
+		Prompts:       7385,
+		Tokens:        218694978,
+		Models:        13,
+		ActiveDays:    181,
+		LongestStreak: 51,
+		Harnesses: []scan.HarnessUse{
+			{Name: "Claude Code", Prompts: 7018, Models: []scan.ModelUse{{Harness: "Claude Code", Model: "claude-opus-5-5", Tokens: 156843451}}},
+			{Name: "OpenCode", Prompts: 228, Models: []scan.ModelUse{{Harness: "OpenCode", Model: "deepseek-v4.1-flash", Tokens: 24437296}}},
+			{Name: "Codex", Prompts: 139, Models: []scan.ModelUse{{Harness: "Codex", Model: "gpt-5.6-sol", Tokens: 5075023}}},
+		},
 		Months: []scan.Month{
 			{Month: "2026-04", Commits: 88, Prompts: 283, Confidence: "measured"},
 			{Month: "2026-05", Commits: 320, Prompts: 609, Confidence: "measured"},
@@ -28,27 +38,55 @@ func fixture() *scan.Stats {
 	}
 }
 
-func TestPlumbingGolden(t *testing.T) {
-	got := Plumbing(fixture(), Opts{Handle: "@tester"})
-	path := filepath.Join("testdata", "plumbing.golden.svg")
-	if *update {
-		os.MkdirAll("testdata", 0o755)
-		os.WriteFile(path, []byte(got), 0o644)
+// TestGolden pins each sheet's SVG. After an intended change, inspect the sheet and
+// run go test ./internal/render -update.
+func TestGolden(t *testing.T) {
+	for name, draw := range map[string]func(*scan.Stats, Opts) string{"vibes": Vibes, "plumbing": Plumbing} {
+		got := draw(fixture(), Opts{Handle: "@tester"})
+		path := filepath.Join("testdata", name+".golden.svg")
+		if *update {
+			os.MkdirAll("testdata", 0o755)
+			os.WriteFile(path, []byte(got), 0o644)
+		}
+		want, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("%v (run go test ./internal/render -update)", err)
+		}
+		if got != string(want) {
+			t.Errorf("%s SVG changed; inspect and run with -update if intended", name)
+		}
+		if err := xml.Unmarshal([]byte(got), new(struct{})); err != nil {
+			t.Errorf("%s is not well-formed XML: %v", name, err)
+		}
 	}
-	want, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("%v (run go test ./internal/render -update)", err)
+}
+
+func TestVibesNamesTopModelPerHarness(t *testing.T) {
+	svg := Vibes(fixture(), Opts{})
+	for _, want := range []string{"7,385", "prompts across 3 coding harnesses", "Opus 5.5", "DeepSeek V4.1", "GPT-5.6 Sol", "219M", "13", "51 days", "1 of 4", "OpenCode, Codex"} {
+		if !strings.Contains(svg, want) {
+			t.Errorf("vibes sheet missing %q", want)
+		}
 	}
-	if got != string(want) {
-		t.Errorf("plumbing SVG changed; inspect and run with -update if intended")
+}
+
+func TestModelName(t *testing.T) {
+	for id, want := range map[string]string{
+		"claude-opus-5-5":     "Opus 5.5",
+		"claude-sonnet-4-6":   "Sonnet 4.6",
+		"claude-opus-5":       "Opus 5",
+		"gpt-5.6-sol":         "GPT-5.6 Sol",
+		"gpt-6.1-sol":         "GPT-6.1 Sol",
+		"deepseek-v4.1-flash": "DeepSeek V4.1 Flash",
+	} {
+		if got := ModelName(id); got != want {
+			t.Errorf("ModelName(%q) = %q, want %q", id, got, want)
+		}
 	}
 }
 
 func TestPlumbingIsValidAndHonest(t *testing.T) {
 	svg := Plumbing(fixture(), Opts{Handle: "@tester"})
-	if err := xml.Unmarshal([]byte(svg), new(struct{})); err != nil {
-		t.Fatalf("not well-formed XML: %v", err)
-	}
 	for _, want := range []string{"2,152", "commits since April, across 82 new repos", "@tester", "3 of 4"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("missing %q", want)

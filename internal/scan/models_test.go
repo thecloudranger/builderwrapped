@@ -1,0 +1,90 @@
+package scan
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"testing"
+	"time"
+)
+
+func write(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func opts(home string) Options { return Options{Home: home, Year: 2026, Loc: time.UTC} }
+
+func TestClaudeUsageJoinsCacheAndTranscripts(t *testing.T) {
+	h := t.TempDir()
+	write(t, filepath.Join(h, ".claude", "stats-cache.json"),
+		`{"dailyModelTokens":[{"date":"2025-12-31","tokensByModel":{"claude-old":999}},{"date":"2026-05-17","tokensByModel":{"claude-sonnet-4-6":100}}]}`)
+	// One reply split over two lines (same id, counted once), one reply from before the
+	// cache ended (the cache already has it), and a synthetic message that is not a model.
+	write(t, filepath.Join(h, ".claude", "projects", "-x", "s.jsonl"),
+		`{"type":"assistant","timestamp":"2026-11-27T10:00:00Z","message":{"id":"msg_1","model":"claude-opus-5-5","usage":{"input_tokens":2,"cache_creation_input_tokens":20,"cache_read_input_tokens":5000,"output_tokens":300}}}
+{"type":"assistant","timestamp":"2026-11-27T10:00:01Z","message":{"id":"msg_1","model":"claude-opus-5-5","usage":{"input_tokens":2,"cache_creation_input_tokens":20,"cache_read_input_tokens":5000,"output_tokens":300}}}
+{"type":"assistant","timestamp":"2026-05-10T10:00:00Z","message":{"id":"msg_0","model":"claude-sonnet-4-6","usage":{"input_tokens":1,"output_tokens":1}}}
+{"type":"assistant","timestamp":"2026-11-27T11:00:00Z","message":{"id":"msg_2","model":"<synthetic>","usage":{"input_tokens":0,"output_tokens":0}}}
+`)
+	u, _ := claudeUsage(opts(h))
+	h2 := u.harness("Claude Code")
+	if h2.Tokens != 422 {
+		t.Errorf("tokens = %d, want 422 (100 from cache + 2+20+300 from one reply; cache reads excluded)", h2.Tokens)
+	}
+	if top, _ := h2.Top(); top.Model != "claude-opus-5-5" {
+		t.Errorf("top model = %q, want claude-opus-5-5", top.Model)
+	}
+	if len(h2.Models) != 2 {
+		t.Errorf("models = %v, want opus-5-5 and sonnet-4-6 only", h2.Models)
+	}
+}
+
+func TestCodexUsage(t *testing.T) {
+	h := t.TempDir()
+	write(t, filepath.Join(h, ".codex", "sessions", "2026", "11", "02", "a.jsonl"),
+		`{"timestamp":"2026-11-02T09:00:00Z","type":"turn_context","payload":{"model":"gpt-5.6-sol"}}
+{"timestamp":"2026-11-02T09:00:05Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":50}}}}
+{"timestamp":"2026-11-02T09:01:00Z","type":"turn_context","payload":{"model":"gpt-6.1-sol"}}
+{"timestamp":"2026-11-02T09:01:05Z","type":"event_msg","payload":{"type":"token_count","info":null}}
+{"timestamp":"2026-11-02T09:01:06Z","type":"event_msg","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":10,"cached_input_tokens":0,"output_tokens":5}}}}
+`)
+	u, src := codexUsage(opts(h))
+	got := u.harness("Codex")
+	if got.Prompts != 2 || got.Tokens != 265 || !src.Found {
+		t.Errorf("prompts %d tokens %d found %v; want 2, 265 (250 + 15), true", got.Prompts, got.Tokens, src.Found)
+	}
+}
+
+func TestOpenCodeUsage(t *testing.T) {
+	if _, err := exec.LookPath("sqlite3"); err != nil {
+		t.Skip("sqlite3 not installed")
+	}
+	h := t.TempDir()
+	db := filepath.Join(h, ".local", "share", "opencode", "opencode.db")
+	os.MkdirAll(filepath.Dir(db), 0o755)
+	ms := func(s string) string {
+		tm, _ := time.Parse(time.RFC3339, s)
+		return itoa(tm.UnixMilli())
+	}
+	sql := `create table message (id text primary key, session_id text, time_created integer, time_updated integer, data text);
+insert into message values ('1','s',` + ms("2026-10-01T10:00:00Z") + `,0,'{"role":"user"}');
+insert into message values ('2','s',` + ms("2026-10-01T10:00:09Z") + `,0,'{"role":"assistant","modelID":"deepseek-v4.1-flash","tokens":{"input":70,"output":30,"cache":{"read":9999}}}');
+insert into message values ('3','s',` + ms("2025-10-01T10:00:00Z") + `,0,'{"role":"user"}');`
+	if out, err := exec.Command("sqlite3", db, sql).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	u, _ := opencodeUsage(opts(h))
+	got := u.harness("OpenCode")
+	if got.Prompts != 1 || got.Tokens != 100 {
+		t.Errorf("prompts %d tokens %d; want 1, 100", got.Prompts, got.Tokens)
+	}
+}
+
+func itoa(n int64) string { return strconv.FormatInt(n, 10) }

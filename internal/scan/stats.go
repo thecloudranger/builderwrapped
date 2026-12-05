@@ -72,6 +72,10 @@ type Stats struct {
 	Launches     map[string]int `json:"launches"`
 	Harness      string         `json:"harness_of_the_year"`
 
+	Harnesses []HarnessUse `json:"harnesses"` // in reading order
+	Tokens    int64        `json:"tokens"`    // fresh input + output, all harnesses
+	Models    int          `json:"models"`    // distinct harness/model pairs
+
 	ActiveDays    int    `json:"active_days"`
 	LongestStreak int    `json:"longest_streak_days"`
 	StreakStart   string `json:"longest_streak_start"`
@@ -104,16 +108,24 @@ func Run(o Options) (*Stats, error) {
 	days := map[string]int{}       // prompts + commits per date
 	promptDays := map[string]int{} // prompts per date, for the busiest day
 
-	// Claude Code prompt log: one line per prompt the person typed.
-	o.start("Claude Code prompt log")
-	prompts, src := claudePrompts(o)
-	st.add(o, src)
-	for _, t := range prompts {
-		month(t).Prompts++
-		st.Prompts++
-		days[t.In(o.Loc).Format("2006-01-02")]++
-		promptDays[t.In(o.Loc).Format("2006-01-02")]++
-		st.HourCounts[t.In(o.Loc).Hour()]++
+	// Coding harnesses: every prompt typed, and tokens per model.
+	for _, r := range harnessReaders {
+		o.start(r.name)
+		u, src := r.read(o)
+		st.add(o, src)
+		for _, t := range u.prompts {
+			d := t.In(o.Loc).Format("2006-01-02")
+			month(t).Prompts++
+			days[d]++
+			promptDays[d]++
+			st.HourCounts[t.In(o.Loc).Hour()]++
+		}
+		if h := u.harness(r.name); src.Found || h.Tokens > 0 {
+			st.Harnesses = append(st.Harnesses, h)
+			st.Prompts += h.Prompts
+			st.Tokens += h.Tokens
+			st.Models += len(h.Models)
+		}
 	}
 
 	// Shell history: how often each harness was started.
@@ -168,7 +180,7 @@ func Run(o Options) (*Stats, error) {
 }
 
 // SourceNames lists the sources in the order Run reads them.
-var SourceNames = []string{"Claude Code prompt log", "Shell history", "Git repos", "Agent token logs"}
+var SourceNames = []string{"Claude Code", "Codex", "OpenCode", "Shell history", "Git repos", "Agent token logs"}
 
 func (o Options) start(name string) {
 	if o.OnStart != nil {

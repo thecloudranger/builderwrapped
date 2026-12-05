@@ -227,8 +227,8 @@ func Plain(out io.Writer, year int, pre preflight.Result, work Work) (*scan.Stat
 		}
 	})
 	if err == nil {
-		fmt.Fprintf(out, "\n%d prompts, %d commits, %d repos started, %d active days, longest streak %d days (%.1fs)\n",
-			st.Prompts, st.Commits, st.ReposStarted, st.ActiveDays, st.LongestStreak, time.Since(start).Seconds())
+		fmt.Fprintf(out, "\n%d prompts, %d tokens, %d models, %d commits, %d repos started, %d active days, longest streak %d days (%.1fs)\n",
+			st.Prompts, st.Tokens, st.Models, st.Commits, st.ReposStarted, st.ActiveDays, st.LongestStreak, time.Since(start).Seconds())
 	}
 	return st, path, err
 }
