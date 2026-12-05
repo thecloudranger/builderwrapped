@@ -9,7 +9,7 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
-## [0.1.0]
+## [0.1.0] - 2026-12-05
 
 ### Added
 
