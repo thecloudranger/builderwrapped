@@ -18,7 +18,7 @@ func Story(st *scan.Stats, o Opts) string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Builder wrapped %d</title>
 <style>
-  *{box-sizing:border-box;margin:0}
+%s  *{box-sizing:border-box;margin:0}
   html{background:%s;color:%s;font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
   body{min-height:100vh}
   header{max-width:1100px;margin:0 auto;padding:28px 24px 0;display:flex;justify-content:space-between;align-items:baseline;gap:16px}
@@ -31,7 +31,7 @@ func Story(st *scan.Stats, o Opts) string {
 <body>
 <header><b>builderwrapped</b><span>Made on your machine. Nothing here was uploaded.</span></header>
 <main>
-`, st.Year, navy, chalk)
+`, st.Year, FontFaceCSS(), navy, chalk)
 	for _, s := range sheets {
 		// Hold each sheet's animation until it scrolls into view.
 		b.WriteString(strings.Replace(s, `class="sheet `, `class="wait sheet `, 1))

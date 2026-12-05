@@ -12,6 +12,9 @@ import (
 // Opts are the presentation choices that are not in the stats.
 type Opts struct {
 	Handle string // shown in the title strip, e.g. "@_cloudranger"
+	// EmbedFonts inlines the fonts into each SVG, for sheets used on their own
+	// (README, wall). The story inlines them once in its <head> instead.
+	EmbedFonts bool
 }
 
 // Sheet geometry, in SVG user units (1 unit = 1 px at 1080×1350).
@@ -52,20 +55,20 @@ func Plumbing(st *scan.Stats, o Opts) string {
 	}
 
 	var b strings.Builder
-	open(&b, "plumbing", cyanotype, chalk)
+	open(&b, "plumbing", cyanotype, chalk, o.EmbedFonts)
 	grid(&b)
 	frameAndTicks(&b, chalk)
 
 	text(&b, margin, 160, 45, "display", 700, chalk, "The plumbing")
-	text(&b, margin-6, 440, 335, "display", 900, chalk, commaInt(st.Commits))
+	text(&b, margin-6, 470, 335, "display", 900, chalk, commaInt(st.Commits))
 	caption := "commits this year"
 	if firstMonth >= 0 {
 		caption = fmt.Sprintf("commits since %s, across %d new repos", monthName(firstMonth), st.ReposStarted)
 	}
-	text(&b, margin, 500, 39, "body", 400, chalk, caption)
+	text(&b, margin, 530, 39, "body", 400, chalk, caption)
 
 	// Chart area.
-	const cx0, cx1, cTop, cBase = margin, W - margin, 580, 1030
+	const cx0, cx1, cTop, cBase = margin, W - margin, 600, 1030
 	cw := float64(cx1-cx0) / 12
 	maxC := maxOf(commits[:])
 	b.WriteString(`<g class="bars">`)
@@ -123,10 +126,13 @@ func Plumbing(st *scan.Stats, o Opts) string {
 // open writes the root element, shared defs and the sheet's one animation.
 // The animation runs by default (so the SVG animates in a README); the story
 // adds class "wait" and removes it when the sheet scrolls into view.
-func open(b *strings.Builder, id, bg, ink string) {
+func open(b *strings.Builder, id, bg, ink string, embedFonts bool) {
 	fmt.Fprintf(b, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" class="sheet sheet-%s" role="img" aria-label="builderwrapped: %s">`, W, H, W, H, id, id)
-	fmt.Fprintf(b, `<style>
-.display{font-family:"Big Shoulders Display","Arial Narrow","Roboto Condensed",sans-serif;letter-spacing:-.02em}
+	b.WriteString("<style>\n")
+	if embedFonts {
+		b.WriteString(FontFaceCSS())
+	}
+	fmt.Fprintf(b, `.display{font-family:"Big Shoulders Display","Arial Narrow","Roboto Condensed",sans-serif;letter-spacing:-.02em}
 .body{font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
 .line{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.6s cubic-bezier(.6,0,.2,1) .2s forwards}
 .wait .line{animation:none}
@@ -174,8 +180,8 @@ func titleStrip(b *strings.Builder, o Opts, ink, sheet, source string) {
 	if handle == "" {
 		handle = "builder"
 	}
-	text(b, int(cols[0])+pad, mid+4, 43, "display", 700, ink, handle)
-	text(b, int(cols[0])+pad, mid+36, 22, "body", 400, ink, "Builder wrapped 2026")
+	text(b, int(cols[0])+pad, mid+4, 38, "display", 700, ink, handle)
+	text(b, int(cols[0])+pad, mid+34, 20, "body", 400, ink, "Builder wrapped 2026")
 	label(b, int(cols[1])+pad, mid-22, ink, "Harnesses")
 	wrapText(b, int(cols[1])+pad, mid+8, 21, ink, "Claude Code, OpenCode, Codex", 18)
 	label(b, int(cols[2])+pad, mid-22, ink, "Source")
