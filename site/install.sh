@@ -30,6 +30,7 @@ fi
 case "$(uname -s)" in
   Darwin) os=darwin ;;
   Linux) os=linux ;; # Termux reports Linux too; the static Linux binary runs there
+  MINGW* | MSYS* | CYGWIN*) die "on Windows, use PowerShell: irm https://builderwrapped.pages.dev/install.ps1 | iex" ;;
   *) die "no build for $(uname -s) yet (macOS and Linux, including Termux, are supported)" ;;
 esac
 case "$(uname -m)" in

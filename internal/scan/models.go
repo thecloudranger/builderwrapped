@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strconv"
 	"time"
+
+	"github.com/thecloudranger/builderwrapped/internal/diag"
 )
 
 // Tokens are fresh input plus output: what a model read new and wrote. Cache reads
@@ -91,8 +93,12 @@ func claudeUsage(o Options) (usage, Source) {
 		} `json:"dailyModelTokens"`
 	}
 	cacheEnd := ""
-	if data, err := os.ReadFile(filepath.Join(o.Home, ".claude", "stats-cache.json")); err == nil {
-		json.Unmarshal(data, &cache) // a broken cache just means no cached days
+	cachePath := filepath.Join(o.Home, ".claude", "stats-cache.json")
+	diag.Printf("claude stats cache: %s", diag.File(cachePath))
+	if data, err := os.ReadFile(cachePath); err == nil {
+		if err := json.Unmarshal(data, &cache); err != nil { // a broken cache just means no cached days
+			diag.Printf("claude stats cache: unreadable: %v", err)
+		}
 	}
 	for _, d := range cache.DailyModelTokens {
 		if t, err := time.ParseInLocation("2006-01-02", d.Date, o.Loc); err == nil && t.Year() == o.Year {
@@ -103,6 +109,7 @@ func claudeUsage(o Options) (usage, Source) {
 		cacheEnd = max(cacheEnd, d.Date)
 	}
 	// The cache can stop updating; transcripts cover the days after it.
+	diag.Printf("claude stats cache: %d days, last %q", len(cache.DailyModelTokens), cacheEnd)
 	t := readTranscripts(o, cacheEnd)
 	for m, n := range t.tokens {
 		u.tokens[m] += n
@@ -119,6 +126,7 @@ func claudeUsage(o Options) (usage, Source) {
 func codexUsage(o Options) (usage, Source) {
 	u, src := newUsage(), Source{Name: "Codex sessions"}
 	files, _ := filepath.Glob(filepath.Join(o.Home, ".codex", "sessions", strconv.Itoa(o.Year), "*", "*", "*.jsonl"))
+	diag.Printf("codex: %s, %d session files in %d", diag.File(filepath.Join(o.Home, ".codex")), len(files), o.Year)
 	for _, f := range files {
 		model := ""
 		var sess session
@@ -214,6 +222,7 @@ func codexVented(o Options) (n int) {
 func opencodeUsage(o Options) (usage, Source) {
 	u, src := newUsage(), Source{Name: "OpenCode database"}
 	db := filepath.Join(o.Home, ".local", "share", "opencode", "opencode.db")
+	diag.Printf("opencode: %s", diag.File(db))
 	if _, err := os.Stat(db); err != nil {
 		return u, src
 	}
@@ -234,6 +243,7 @@ func opencodeUsage(o Options) (usage, Source) {
 			from message where `+role+`='assistant' and `+inYear+` group by 1`)
 	}
 	if err != nil {
+		diag.Printf("opencode: sqlite3 query failed: %v", err)
 		src.Name += " (needs sqlite3)"
 		return u, src
 	}

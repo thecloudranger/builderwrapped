@@ -9,14 +9,10 @@ on:
 
 permissions:
   contents: write
-  id-token: write # npm provenance
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    env:
-      # Job-level so the npm step's `if` can see it; without the secret that step is skipped.
-      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -35,14 +31,3 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-      - name: publish the npx shim
-        if: env.NODE_AUTH_TOKEN != ''
-        working-directory: npm
-        run: |
-          cp ../LICENSE .
-          npm version --no-git-tag-version "${GITHUB_REF_NAME#v}"
-          npm publish --provenance --access public

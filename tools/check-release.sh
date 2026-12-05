@@ -8,8 +8,10 @@
 # Then runs every binary against a fixture home (version, scan --json, drawing a story):
 # macOS natively (amd64 under Rosetta when it's installed), Linux in Docker on Alpine
 # (musl), Debian (glibc) and Termux (Android userland) for both CPUs. Then installs with
-# site/install.sh and `npx builderwrapped` from the snapshot, including a corrupted
-# checksum that must be refused. Needs Docker (colima) for the Linux checks.
+# site/install.sh from the snapshot, including a corrupted checksum that must be refused.
+# Windows zips are checked for contents, architecture and flags here; they run, and
+# site/install.ps1 is tested, on a Windows runner in .github/workflows/ci.yml.
+# Needs Docker (colima) for the Linux checks.
 set -uo pipefail
 
 cd "$(dirname "$0")/.."
@@ -52,10 +54,19 @@ for t in $TARGETS; do
     sh -c "[ \"\$(tar -tzf '$a' | LC_ALL=C sort | tr '\n' ' ')\" = 'CHANGELOG.md LICENSE README.md builderwrapped ' ]"
   mkdir -p "$WORK/bin/$t" && tar -xzf "$a" -C "$WORK/bin/$t" builderwrapped
 done
+WINTARGETS="windows_amd64 windows_arm64"
+for t in $WINTARGETS; do
+  a="$DIST/builderwrapped_${VERSION}_${t}.zip"
+  [ -f "$a" ] || { bad "$t zip exists"; continue; }
+  check "$t zip holds builderwrapped.exe, LICENSE, README and CHANGELOG" \
+    sh -c "[ \"\$(zipinfo -1 '$a' | LC_ALL=C sort | tr '\n' ' ')\" = 'CHANGELOG.md LICENSE README.md builderwrapped.exe ' ]"
+  mkdir -p "$WORK/bin/$t" && unzip -q -o "$a" builderwrapped.exe -d "$WORK/bin/$t"
+done
 
 step "Binaries"
-for t in $TARGETS; do
+for t in $TARGETS $WINTARGETS; do
   b="$WORK/bin/$t/builderwrapped"
+  case "$t" in windows_*) b="$b.exe" ;; esac
   [ -f "$b" ] || continue
   f="$(file -b "$b")"
   case "$t" in
@@ -63,6 +74,8 @@ for t in $TARGETS; do
     darwin_arm64) want="Mach-O 64-bit executable arm64" ;;
     linux_amd64)  want="ELF 64-bit LSB executable, x86-64" ;;
     linux_arm64)  want="ELF 64-bit LSB executable, ARM aarch64" ;;
+    windows_amd64) want="PE32+ executable (console) x86-64" ;;
+    windows_arm64) want="PE32+ executable (console) Aarch64" ;;
   esac
   case "$f" in *"$want"*) ok "$t is $want" ;; *) bad "$t architecture" "$f" ;; esac
   case "$t" in linux_*) case "$f" in *"statically linked"*) ok "$t is statically linked" ;; *) bad "$t static" "$f" ;; esac ;; esac
@@ -122,7 +135,7 @@ else
   run_in linux/arm64 termux/termux-docker:aarch64 linux_arm64 "linux_arm64 on Termux (aarch64)"
   run_in linux/amd64 termux/termux-docker:x86_64 linux_amd64 "linux_amd64 on Termux (x86_64)"
 
-  step "Install from the snapshot (install.sh and npx)"
+  step "Install from the snapshot (install.sh)"
   docker network create "$NET" >/dev/null
   docker run -d --name "bwsrv-$$" --network "$NET" -v "$DIST:/www:ro" busybox httpd -f -p 8080 -h /www >/dev/null
   # A copy of the release whose checksums don't match: every installer must refuse it.
@@ -144,21 +157,6 @@ else
     sh -c "out=\$(BUILDERWRAPPED_VERSION=$VERSION BUILDERWRAPPED_BASE_URL=$BADSRV sh /install.sh 2>&1); echo \"\$out\" | grep -q 'checksum mismatch' && [ ! -e \$HOME/.local/bin/builderwrapped ]"
   check "install.sh on this Mac (curl, file://)" bash -c "BUILDERWRAPPED_VERSION=$VERSION BUILDERWRAPPED_BASE_URL=file://$DIST BUILDERWRAPPED_INSTALL_DIR=$WORK/macbin sh site/install.sh && $WORK/macbin/builderwrapped version | grep -q '$VERSION'"
 
-  # The npm package, packed exactly as it would be published, with the snapshot's version.
-  cp -R npm "$WORK/npm" && cp LICENSE "$WORK/npm/" && (cd "$WORK/npm" && npm version --no-git-tag-version "$VERSION" >/dev/null && npm pack --silent >/dev/null)
-  TGZ="$(ls "$WORK"/npm/builderwrapped-*.tgz 2>/dev/null | head -n 1)"
-  if [ -z "$TGZ" ]; then bad "npm pack"; else
-    ok "npm pack ($(tar -tzf "$TGZ" | tr '\n' ' '))"
-    chmod -R a+rX "$WORK/npm"
-    check "npx on this Mac downloads, checks and runs it" bash -c \
-      "cd $WORK && BUILDERWRAPPED_BASE_URL=file://$DIST BUILDERWRAPPED_CACHE=$WORK/npmcache npx --yes --package=$TGZ builderwrapped version | grep -q '$VERSION' && BUILDERWRAPPED_BASE_URL=file://$DIST BUILDERWRAPPED_CACHE=$WORK/npmcache npx --yes --package=$TGZ builderwrapped scan --json --year 2026 --home $FIX | grep -q '\"prompts\": *3'"
-    for plat in linux/arm64 linux/amd64; do
-      check "npx in node:24-alpine $plat" docker run --rm --network "$NET" --platform "$plat" -v "$WORK:/w" node:24-alpine \
-        sh -c "cd /tmp && BUILDERWRAPPED_BASE_URL=$SRV npx --yes --package=/w/npm/$(basename "$TGZ") builderwrapped version | grep -q '$VERSION'"
-    done
-    check "npx refuses a bad checksum" docker run --rm --network "$NET" -v "$WORK:/w" node:24-alpine \
-      sh -c "cd /tmp && out=\$(BUILDERWRAPPED_BASE_URL=$BADSRV npx --yes --package=/w/npm/$(basename "$TGZ") builderwrapped version 2>&1); echo \"\$out\" | grep -q 'checksum mismatch'"
-  fi
 fi
 
 step "Homebrew cask"

@@ -8,7 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"syscall"
+
+	"github.com/thecloudranger/builderwrapped/internal/disk"
 )
 
 // Level says how much a check matters.
@@ -87,6 +88,8 @@ func Run(home, outDir string) Result {
 		add("Shell history", OK, "zsh")
 	case exists(filepath.Join(home, ".local", "share", "fish", "fish_history")):
 		add("Shell history", OK, "fish")
+	case runtime.GOOS == "windows":
+		add("Shell history", Skip, "PowerShell and Git Bash history have no timestamps; harness starts won't be counted")
 	default:
 		add("Shell history", Skip, "no zsh or fish history (bash has no timestamps)")
 	}
@@ -144,11 +147,8 @@ func openers() [][]string {
 }
 
 func freeBytes(path string) (uint64, bool) {
-	var s syscall.Statfs_t
-	if err := syscall.Statfs(path, &s); err != nil {
-		return 0, false
-	}
-	return s.Bavail * uint64(s.Bsize), true
+	free, _, ok := disk.Usage(path)
+	return free, ok
 }
 
 func humanBytes(n uint64) string {

@@ -14,7 +14,7 @@ builds:
       - CGO_ENABLED=0 # static binaries: no libc dependency, so they also run on Android (Termux)
     flags:
       - -trimpath
-    goos: [darwin, linux]
+    goos: [darwin, linux, windows]
     goarch: [amd64, arm64]
     ldflags:
       - -s -w -X main.version={{ .Version }}
@@ -22,6 +22,9 @@ builds:
 archives:
   - id: builderwrapped
     formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
       - LICENSE

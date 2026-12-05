@@ -1,0 +1,72 @@
+name: ci
+
+# Tests on every push and pull request, on Linux, macOS and Windows. The Windows job also
+# builds the release zips and installs from them with site/install.ps1, since no one on
+# the team runs Windows day to day.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: test
+        run: go test ./...
+      - name: smoke run on an empty home
+        shell: bash
+        run: |
+          go build -o bw-smoke .
+          home="$RUNNER_TEMP/home"
+          mkdir -p "$home/.claude"
+          ts=$(date -u +%s)000
+          printf '{"display":"hi","timestamp":%s}\n' "$ts" > "$home/.claude/history.jsonl"
+          ./bw-smoke version
+          grep -q '"prompts": 1' <<<"$(./bw-smoke scan --json --home "$home")"
+          ./bw-smoke --home "$home" --out "$RUNNER_TEMP/out" --no-open --plain --debug
+          ls "$RUNNER_TEMP/out"
+          log=$(ls "$RUNNER_TEMP"/out/builderwrapped-debug-*.log)
+          cat "$log"
+          ! grep -F "$home" "$log"
+
+  windows-install:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+      - name: install.ps1 from the snapshot
+        shell: pwsh
+        run: |
+          $v = (Get-Content dist/metadata.json | ConvertFrom-Json).version
+          $srv = Start-Process python -ArgumentList '-m','http.server','8765','-d','dist' -PassThru -WindowStyle Hidden
+          Start-Sleep 2
+          $env:BUILDERWRAPPED_VERSION = $v
+          $env:BUILDERWRAPPED_BASE_URL = 'http://127.0.0.1:8765'
+          $env:BUILDERWRAPPED_INSTALL_DIR = "$env:RUNNER_TEMP\bwbin"
+          ./site/install.ps1
+          $out = & "$env:RUNNER_TEMP\bwbin\builderwrapped.exe" version
+          if ($out -notmatch [regex]::Escape($v)) { throw "installed version is '$out', want $v" }
+          # Run it twice: the second install replaces the first.
+          ./site/install.ps1
+          Stop-Process $srv

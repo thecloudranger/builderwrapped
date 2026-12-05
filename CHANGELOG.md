@@ -28,7 +28,11 @@ Removed. Internal refactors and test-only changes are left out.
 - `--add` adds another machine's `builderwrapped-<year>.json` to this year, so a Mac and a
   phone make one story.
 - `builderwrapped scan --json` prints the numbers without drawing anything.
-- Install with Homebrew, `curl | sh`, `npx builderwrapped` or `go install`.
+- Install with Homebrew, `curl | sh`, `go install`, or on Windows with `irm .../install.ps1 | iex`.
+- Builds for macOS, Linux (Termux too) and Windows, on amd64 and arm64.
+- `--debug` saves a log to share when something looks wrong: counts, sizes, timings and
+  errors, with your home folder, user name and repo names hidden. A failed run or crash
+  saves it without being asked.
 
 [Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/thecloudranger/builderwrapped/releases/tag/v0.1.0
