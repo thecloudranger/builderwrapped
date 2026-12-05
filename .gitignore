@@ -4,6 +4,6 @@ dist/
 .env
 .env.*
 *.log
-builderwrapped
+/builderwrapped
 builderwrapped-*.html
 *.png
