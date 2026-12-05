@@ -201,10 +201,14 @@ func TestReceiptExplainsTradesAndCounts(t *testing.T) {
 
 func TestCoverIsSheetZero(t *testing.T) {
 	svg := Cover(fixture(), Opts{})
-	for _, want := range []string{`viewBox="0 0 1200 675"`, "0 of 5", "builderwrapped.com", "Builder wrapped 2026"} {
+	for _, want := range []string{`viewBox="0 0 1200 675"`, "0 of 5", "builderwrapped.com", "Builder wrapped 2026",
+		">7,385<", ">prompts<", ">2,152<", ">commits<", ">82<", ">new repos<", ">6.9 GB<", ">disk left<", ">rebuilt month<"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("cover missing %q", want)
 		}
+	}
+	if strings.Contains(svg, "were deleted") {
+		t.Error("the cover can't know transcripts were deleted, only that they're gone")
 	}
 }
 

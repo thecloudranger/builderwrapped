@@ -11,6 +11,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"regexp"
 	"time"
 
 	"github.com/thecloudranger/builderwrapped/internal/render"
@@ -25,7 +26,7 @@ func main() {
 	st := year()
 	o := render.Opts{Handle: "@a.builder", Stock: "mixed"}
 	must(os.MkdirAll(filepath.Join(out, "sheets"), 0o755))
-	must(os.WriteFile(filepath.Join(out, "index.html"), []byte(render.Story(st, o)), 0o644))
+	must(os.WriteFile(filepath.Join(out, "index.html"), []byte(demoHeader(render.Story(st, o))), 0o644))
 	for name, svg := range render.Files(st, o) {
 		must(os.WriteFile(filepath.Join(out, "sheets", name), []byte(svg), 0o644))
 	}
@@ -108,6 +109,17 @@ func year() *scan.Stats {
 		{Name: "Agent token logs", Found: true, From: "2026-04-01", To: "2026-12-05", Items: 403},
 	}
 	return st
+}
+
+// demoHeader swaps the story's header, which tells someone their own year was drawn on
+// their machine, for one that says this year is made up and links back to the site.
+func demoHeader(story string) string {
+	re := regexp.MustCompile(`<header><b>builderwrapped</b><span>[^<]*</span></header>`)
+	if !re.MatchString(story) {
+		must(fmt.Errorf("the story's header changed; update demoHeader"))
+	}
+	return re.ReplaceAllLiteralString(story, `<header><b><a href="../" style="color:inherit;text-decoration:none">builderwrapped</a></b>`+
+		`<span>A demo year with made-up numbers. <a href="../" style="color:inherit">Install builderwrapped</a> to draw yours.</span></header>`)
 }
 
 func must(err error) {

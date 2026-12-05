@@ -23,6 +23,9 @@
 
   *, *::before, *::after { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; }
+  /* In-page links glide, so it's clear you're still on the same page. */
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  [id] { scroll-margin-top: 24px; }
   body { margin: 0; background: var(--navy); color: var(--chalk); font-family: var(--font-body); font-size: var(--t-16); line-height: 1.55; }
   h1, h2, h3 { font-family: var(--font-display); font-weight: 900; letter-spacing: -0.02em; line-height: .92; margin: 0; }
   p { margin: 0; }
@@ -217,7 +220,7 @@
           <figcaption><b>What exploded</b>Usage limits, <code>rm -rf</code>, force pushes, leftover <code>node_modules</code>, and a verdict on your trade.</figcaption>
         </figure>
         <figure>
-          <a href="demo/"><img src="demo/sheets/0-cover.svg" alt="The cover card for X, summing up the year in one line." width="1200" height="675" loading="lazy"></a>
+          <a href="demo/"><img src="demo/sheets/0-cover.svg" alt="The cover card for X: 4,955 prompts, with commits, new repos and disk left beside a chart of the months." width="1200" height="675" loading="lazy"></a>
           <figcaption><b>Cover</b>The whole year on one card, sized for X.</figcaption>
         </figure>
       </div>

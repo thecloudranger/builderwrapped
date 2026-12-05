@@ -15,25 +15,61 @@ func Cover(st *scan.Stats, o Opts) string {
 	s := newSheetSized("cover", o, cardW, cardH)
 	const split = 640 // left column ends, chart begins
 	s.text(margin, 120, 30, "display", 700, fmt.Sprintf("Builder wrapped %d", st.Year))
-	s.text(margin-4, 300, 200, "display hero", 900, commaInt(st.Prompts))
-	line := fmt.Sprintf("prompts, %s commits and %d new repos", commaInt(st.Commits), st.ReposStarted)
-	if st.Exploded.DiskTotal > 0 {
-		line = fmt.Sprintf("prompts, %s commits, %d new repos and one disk at %s GB.", commaInt(st.Commits), st.ReposStarted, gigabytes(st.Exploded.DiskFree))
+	// The number and what it counts read as one unit: "4,955 prompts".
+	s.text(margin-4, 285, 190, "display hero", 900, commaInt(st.Prompts))
+	s.text(margin, 352, 40, "display", 700, "prompts")
+
+	// The rest of the year as a row of facts, each number over its label.
+	type item struct{ value, label string }
+	facts := []item{{commaInt(st.Commits), "commits"}, {fmt.Sprint(st.ReposStarted), "new " + noun(st.ReposStarted, "repo")}}
+	switch n := len(st.Machines); {
+	case n > 1:
+		facts = append(facts, item{fmt.Sprint(n), "machines"})
+	case st.Exploded.DiskTotal > 0:
+		facts = append(facts, item{gigabytes(st.Exploded.DiskFree) + " GB", "disk left"})
 	}
-	if n := len(st.Machines); n > 1 {
-		line = fmt.Sprintf("prompts and %s commits across %d machines, and %d new repos.", commaInt(st.Commits), n, st.ReposStarted)
+	colW := (split - margin) / 3
+	for i, f := range facts {
+		x := margin + i*colW
+		s.text(x, 424, 54, "display", 900, f.value)
+		s.text(x, 452, 20, "body", 400, f.label)
 	}
-	s.wrap(margin, 352, 26, "body", 400, line+" "+coverStory(st), (split-margin-20)*19/(26*10))
-	s.monthChart(st.Calendar(), split+40, cardW-margin, 110, cardH-frame-stripH-60, 22)
+
+	s.monthChart(st.Calendar(), split+40, cardW-margin, 150, cardH-frame-stripH-60, 22)
+	s.chartKey(split+40, 108, rebuiltAny(st))
 	return s.close(st, o, "builderwrapped.com")
 }
 
-// coverStory is the second sentence of the card: rebuilt if any month had to be.
-func coverStory(st *scan.Stats) string {
+// chartKey names the cover chart's marks in one line above it: bars are commits, the
+// line is prompts, and hatched bars are months rebuilt without agent logs.
+func (s *sheet) chartKey(x, y int, rebuilt bool) {
+	s.rect(x, y-14, 16, 16, s.ink, 0)
+	s.text(x+24, y, 18, "body", 400, "commits")
+	x += 118
+	s.f(`<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="4"/>`, x, y-6, x+22, y-6, s.accent)
+	s.text(x+30, y, 18, "body", 400, "prompts")
+	if rebuilt {
+		x += 120
+		s.rect(x, y-14, 16, 16, "url(#hatch)", 2)
+		s.text(x+24, y, 18, "body", 400, "rebuilt month")
+	}
+}
+
+// rebuiltAny reports whether any month had to be rebuilt from the prompt log, git and
+// shell because its agent logs were gone.
+func rebuiltAny(st *scan.Stats) bool {
 	for _, m := range st.Calendar() {
 		if m.Confidence == scan.Rebuilt {
-			return fmt.Sprintf("My %d, rebuilt after the transcripts were deleted.", st.Year)
+			return true
 		}
 	}
-	return fmt.Sprintf("My %d, read off my own machine.", st.Year)
+	return false
+}
+
+// noun is word, plural when n isn't 1.
+func noun(n int, word string) string {
+	if n == 1 {
+		return word
+	}
+	return word + "s"
 }
