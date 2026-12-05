@@ -61,7 +61,12 @@ func TestGolden(t *testing.T) {
 			t.Fatalf("%v (run go test ./internal/render -update)", err)
 		}
 		if got != string(want) {
-			t.Errorf("%s SVG changed; inspect and run with -update if intended", name)
+			i := 0
+			for i < min(len(got), len(want)) && got[i] == want[i] {
+				i++
+			}
+			t.Errorf("%s SVG changed at byte %d (got %q, want %q); inspect and run with -update if intended",
+				name, i, got[i:min(i+40, len(got))], want[i:min(i+40, len(want))])
 		}
 		if err := xml.Unmarshal([]byte(got), new(struct{})); err != nil {
 			t.Errorf("%s is not well-formed XML: %v", name, err)
