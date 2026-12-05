@@ -30,6 +30,18 @@ release's `checksums.txt`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 On Windows, harness starts aren't counted, because PowerShell history has no timestamps.
 Everything else (prompts, tokens, commits) is read as on macOS and Linux.
 
+## Ask your agent
+
+builderwrapped comes with a skill for coding agents (Claude Code, Codex, OpenCode, Cursor and
+others). It runs builderwrapped, reads the numbers with their caveats and talks you through
+your year, using only builderwrapped's output, never your prompt history:
+
+```sh
+npx skills add thecloudranger/builderwrapped
+```
+
+Then ask your agent "how did my year as an AI builder go?"
+
 ## Something looks wrong?
 
 Run it again with `--debug`:

@@ -29,7 +29,7 @@ func Exploded(st *scan.Stats, o Opts) string {
 		{fmt.Sprint(st.ReposStarted - st.ReposAlive), fmt.Sprintf("of %d new repos quiet for 30 days", st.ReposStarted)},
 		{fmt.Sprint(w.RiskyCommands), "rm -rf, reset --hard and force pushes"},
 		{fmt.Sprint(w.UsageLimits), "usage limits hit"},
-		{fmt.Sprint(w.Vented), "prompts where you swore or vented"},
+		{fmt.Sprint(w.Vented), "prompts where you vented"},
 		{fmt.Sprint(afterMidnight(st)), "prompts typed after midnight"},
 		{fmt.Sprint(w.NodeModules), "repos still carrying node_modules"},
 	})

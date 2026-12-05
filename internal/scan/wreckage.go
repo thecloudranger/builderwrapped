@@ -16,7 +16,7 @@ type Wreckage struct {
 	NodeModules     int    `json:"node_modules"`     // repos still carrying a node_modules folder
 	AbsolutelyRight int    `json:"absolutely_right"` // "you're absolutely right" anywhere in an agent's replies
 	RightInWork     int    `json:"right_in_work"`    // of those, inside commands, files and thinking rather than said to you
-	Vented          int    `json:"vented"`           // prompts where you swore or vented at an agent
+	Vented          int    `json:"vented"`           // prompts matching the venting word list (swearing, "still doesn't work"...)
 }
 
 func (w *Wreckage) add(o Wreckage) {

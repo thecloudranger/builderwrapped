@@ -9,6 +9,16 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+### Added
+
+- A skill for coding agents: `npx skills add thecloudranger/builderwrapped`, then ask your
+  agent about your year. It works only from builderwrapped's own output.
+
+### Changed
+
+- The "what exploded" sheet says "prompts where you vented": the count is a keyword match,
+  not a swearing count.
+
 ## [0.1.0] - 2026-12-05
 
 ### Added
