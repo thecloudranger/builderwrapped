@@ -43,6 +43,10 @@
   a:hover { text-decoration-thickness: 2px; }
   :focus-visible { outline: 3px solid var(--riso-yellow); outline-offset: 3px; }
   code { font-family: var(--font-cmd); font-size: .92em; font-variant-ligatures: none; }
+  /* Commands in running text sit on a chip, so they read as something you'd type. */
+  :not(.cmd) > code { background: color-mix(in srgb, currentColor 14%, transparent); padding: .08em .35em; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  /* The dangerous ones get the hi-vis highlighter. */
+  :not(.cmd) > code.hot { background: var(--hivis); color: var(--navy); }
   .wrap { max-width: 1240px; margin: 0 auto; padding: 0 48px; }
   .skip { position: absolute; left: -999px; top: 8px; background: var(--riso-yellow); color: var(--navy); padding: 8px 12px; z-index: 9; }
   .skip:focus { left: 8px; }
@@ -229,7 +233,7 @@
         </figure>
         <figure>
           <a href="demo/"><img src="demo/sheets/5-exploded.svg" alt="The what exploded sheet: 38 GB of disk left, usage limits hit, risky commands and a site inspector's verdict." width="1080" height="1350" loading="lazy"></a>
-          <figcaption><b>What exploded</b>Usage limits, <code>rm -rf</code>, force pushes, leftover <code>node_modules</code>, and a verdict on your trade.</figcaption>
+          <figcaption><b>What exploded</b>Usage limits, <code class="hot">rm -rf</code>, force pushes, leftover <code class="hot">node_modules</code>, and a verdict on your trade.</figcaption>
         </figure>
         <figure>
           <a href="demo/"><img src="demo/sheets/0-cover.svg" alt="The cover card for X: 4,955 prompts, with commits, new repos and disk left beside a chart of the months." width="1200" height="675" loading="lazy"></a>
