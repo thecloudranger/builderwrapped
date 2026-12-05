@@ -9,6 +9,8 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-05
+
 ### Added
 
 - A skill for coding agents: `npx skills add thecloudranger/builderwrapped`, then ask your
@@ -55,5 +57,6 @@ Removed. Internal refactors and test-only changes are left out.
   errors, with your home folder, user name and repo names hidden. A failed run or crash
   saves it without being asked.
 
-[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/thecloudranger/builderwrapped/releases/tag/v0.1.0
