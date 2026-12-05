@@ -13,6 +13,10 @@ type Options struct {
 	Year  int      // calendar year to count
 	Roots []string // extra folders that hold git repos; defaults are added under Home
 	Loc   *time.Location
+
+	// Progress hooks for the terminal UI; both may be nil.
+	OnStart func(source string)
+	OnDone  func(Source)
 }
 
 // Source records whether one input was found and what span it covers.
@@ -81,8 +85,9 @@ func Run(o Options) (*Stats, error) {
 	promptDays := map[string]int{} // prompts per date, for the busiest day
 
 	// Claude Code prompt log: one line per prompt the person typed.
+	o.start("Claude Code prompt log")
 	prompts, src := claudePrompts(o)
-	st.Sources = append(st.Sources, src)
+	st.add(o, src)
 	for _, t := range prompts {
 		month(t).Prompts++
 		st.Prompts++
@@ -92,8 +97,9 @@ func Run(o Options) (*Stats, error) {
 	}
 
 	// Shell history: how often each harness was started.
+	o.start("Shell history")
 	launches, src := shellLaunches(o)
-	st.Sources = append(st.Sources, src)
+	st.add(o, src)
 	for _, l := range launches {
 		month(l.At).Launches[l.Tool]++
 		st.Launches[l.Tool]++
@@ -101,8 +107,9 @@ func Run(o Options) (*Stats, error) {
 	}
 
 	// Git: commits by the person, and repos whose first commit falls in the year.
+	o.start("Git repos")
 	g, src := gitActivity(o)
-	st.Sources = append(st.Sources, src)
+	st.add(o, src)
 	for _, t := range g.Commits {
 		month(t).Commits++
 		st.Commits++
@@ -114,11 +121,20 @@ func Run(o Options) (*Stats, error) {
 	}
 	st.ReposAlive = g.Alive
 
-	// Timeline in order. Token data arrives in slice 3; until then every month is rebuilt.
+	// Months with token logs on disk are measured; the rest are rebuilt from activity.
+	o.start("Agent token logs")
+	measured, src := measuredMonths(o)
+	st.add(o, src)
+	for k := range measured {
+		month(time.Date(o.Year, mustMonth(k), 1, 12, 0, 0, 0, o.Loc))
+	}
 	for _, m := range months {
-		if m.Prompts+m.Commits+m.ReposStarted+sum(m.Launches) == 0 {
+		switch {
+		case measured[m.Month]:
+			m.Confidence = "measured"
+		case m.Prompts+m.Commits+m.ReposStarted+sum(m.Launches) == 0:
 			m.Confidence = "empty"
-		} else {
+		default:
 			m.Confidence = "rebuilt"
 		}
 		st.Months = append(st.Months, *m)
@@ -129,6 +145,27 @@ func Run(o Options) (*Stats, error) {
 	dayStats(st, days, promptDays)
 	st.Days = days
 	return st, nil
+}
+
+// SourceNames lists the sources in the order Run reads them.
+var SourceNames = []string{"Claude Code prompt log", "Shell history", "Git repos", "Agent token logs"}
+
+func (o Options) start(name string) {
+	if o.OnStart != nil {
+		o.OnStart(name)
+	}
+}
+
+func (st *Stats) add(o Options, src Source) {
+	st.Sources = append(st.Sources, src)
+	if o.OnDone != nil {
+		o.OnDone(src)
+	}
+}
+
+func mustMonth(k string) time.Month {
+	t, _ := time.Parse("2006-01", k)
+	return t.Month()
 }
 
 func sum(m map[string]int) (n int) {

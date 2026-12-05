@@ -36,6 +36,14 @@ not json
 : 1778000100:0;npx opencode@latest
 : 1778000200:0;ls -la
 `), 0o644))
+	// A transcript for one April session, and a stats-cache day in April.
+	must(os.MkdirAll(filepath.Join(h, ".claude", "projects", "-x"), 0o755))
+	must(os.WriteFile(filepath.Join(h, ".claude", "projects", "-x", "s.jsonl"), []byte(
+		`{"type":"user","timestamp":"2026-04-07T09:00:00.000Z"}
+{"type":"assistant","timestamp":"2026-04-07T09:05:00.000Z"}
+`), 0o644))
+	must(os.WriteFile(filepath.Join(h, ".claude", "stats-cache.json"), []byte(
+		`{"dailyModelTokens":[{"date":"2026-04-08","tokensByModel":{"m":1}}]}`), 0o644))
 	repo := filepath.Join(h, "code", "demo")
 	must(os.MkdirAll(repo, 0o755))
 	git := func(date string, args ...string) {
@@ -92,10 +100,13 @@ func TestRun(t *testing.T) {
 	if st.Days["2026-04-07"] != 3 { // 2 prompts + 1 commit
 		t.Errorf("days[Apr 7] = %d, want 3", st.Days["2026-04-07"])
 	}
+	conf := map[string]string{}
 	for _, m := range st.Months {
-		if m.Confidence != "rebuilt" {
-			t.Errorf("%s confidence = %s, want rebuilt until token data lands", m.Month, m.Confidence)
-		}
+		conf[m.Month] = m.Confidence
+	}
+	// April has a transcript and a stats-cache day; May only has commits and launches.
+	if conf["2026-04"] != "measured" || conf["2026-05"] != "rebuilt" {
+		t.Errorf("confidence = %v, want Apr measured, May rebuilt", conf)
 	}
 }
 
