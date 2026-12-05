@@ -6,11 +6,13 @@ import (
 	"path/filepath"
 	"regexp"
 	"strconv"
+	"time"
 )
 
 // transcriptFacts is what one pass over Claude Code's transcripts yields.
 type transcriptFacts struct {
 	tokens map[string]int64 // model -> tokens, for replies after the stats cache ends
+	limits []time.Time      // usage limit notices and errors
 	wreck  Wreckage
 }
 
@@ -23,12 +25,13 @@ var (
 		regexp.MustCompile(`"usage":\{[^}]*?"cache_creation_input_tokens":(\d+)`),
 		regexp.MustCompile(`"usage":\{[^}]*?"output_tokens":(\d+)`),
 	}
-	reBash  = regexp.MustCompile(`"name":"Bash","input":\{"command":"((?:[^"\\]|\\.)*)"`)
-	reLimit = regexp.MustCompile(`"content":"((?:Claude AI )?[Uu]sage limit reached[^"]*)"`)
+	reText   = regexp.MustCompile(`"type":"text","text":"((?:[^"\\]|\\.)*)"`)
+	reBash   = regexp.MustCompile(`"name":"Bash","input":\{"command":"((?:[^"\\]|\\.)*)"`)
+	hitLimit = [][]byte{[]byte(`"error":"rate_limit"`), []byte("sage limit reached")}
 
 	isReply  = []byte(`"type":"assistant"`)
 	isNotice = []byte(`"type":"system"`)
-	agreed   = [][]byte{[]byte("You're absolutely right"), []byte("you're absolutely right")}
+	agreed   = [][]byte{[]byte("ou're absolutely right"), []byte("ou’re absolutely right"), []byte("ou are absolutely right")}
 )
 
 // readTranscripts reads every Claude Code transcript once. Lines can hold whole files,
@@ -37,12 +40,12 @@ var (
 //
 // A reply split over several lines (thinking, text, tool calls) repeats its message id
 // and token usage on each line, so tokens are counted once per id while phrases and
-// commands are counted on every distinct line. Usage limit notices repeat while a session
-// waits, so each distinct notice counts once.
+// commands are counted on every distinct line. Usage limit notices are returned as
+// times; Run folds repeats of the same limit together.
 func readTranscripts(o Options, cacheEnd string) transcriptFacts {
 	f := transcriptFacts{tokens: map[string]int64{}}
 	year := strconv.Itoa(o.Year)
-	replies, limits := map[string]bool{}, map[string]bool{}
+	replies := map[string]bool{}
 	seenLine := map[uint64]bool{} // resumed sessions copy earlier lines into a new file
 	files, _ := filepath.Glob(filepath.Join(o.Home, ".claude", "projects", "*", "*.jsonl"))
 	nested, _ := filepath.Glob(filepath.Join(o.Home, ".claude", "projects", "*", "*", "*.jsonl"))
@@ -60,8 +63,10 @@ func readTranscripts(o Options, cacheEnd string) transcriptFacts {
 					return
 				}
 				seenLine[h.Sum64()] = true
-				for _, phrase := range agreed {
-					f.wreck.AbsolutelyRight += bytes.Count(line, phrase)
+				for _, m := range reText.FindAllSubmatch(line, -1) { // what the agent said, not code it wrote
+					for _, phrase := range agreed {
+						f.wreck.AbsolutelyRight += bytes.Count(m[1], phrase)
+					}
 				}
 				for _, m := range reBash.FindAllSubmatch(line, -1) {
 					if riskyCmd.Match(m[1]) {
@@ -81,10 +86,10 @@ func readTranscripts(o Options, cacheEnd string) transcriptFacts {
 					}
 					f.tokens[match(reModel, line)] += n
 				}
-			case bytes.Contains(line, isNotice):
-				if notice := match(reLimit, line); notice != "" && !limits[ts[:10]+notice] {
-					limits[ts[:10]+notice] = true
-					f.wreck.UsageLimits++
+			}
+			if bytes.Contains(line, hitLimit[0]) || (bytes.Contains(line, isNotice) && bytes.Contains(line, hitLimit[1])) {
+				if t, ok := parseTS(ts); ok {
+					f.limits = append(f.limits, t)
 				}
 			}
 		})

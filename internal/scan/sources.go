@@ -14,21 +14,22 @@ import (
 
 // claudePrompts reads ~/.claude/history.jsonl. Claude Code keeps this prompt log
 // even after it deletes old transcripts, so it reaches further back than projects/.
-// Only the timestamp is kept; the prompt text is never read into memory past the JSON decoder.
-func claudePrompts(o Options) ([]time.Time, Source) {
-	src := Source{Name: "Claude Code prompt log"}
+// Only timestamps are kept. The one thing read from a prompt is whether it is the
+// /rate-limit-options command, which Claude Code offers when a usage limit is hit.
+func claudePrompts(o Options) (prompts, limits []time.Time, src Source) {
+	src = Source{Name: "Claude Code prompt log"}
 	f, err := os.Open(filepath.Join(o.Home, ".claude", "history.jsonl"))
 	if err != nil {
-		return nil, src
+		return nil, nil, src
 	}
 	defer f.Close()
 	src.Found = true
-	var out []time.Time
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 1<<20), 64<<20)
 	for sc.Scan() {
 		var row struct {
 			Timestamp json.Number `json:"timestamp"`
+			Display   string      `json:"display"`
 		}
 		if json.Unmarshal(sc.Bytes(), &row) != nil {
 			continue
@@ -37,11 +38,14 @@ func claudePrompts(o Options) ([]time.Time, Source) {
 		if !ok || !inYear(t, o) {
 			continue
 		}
-		out = append(out, t)
+		prompts = append(prompts, t)
+		if strings.HasPrefix(row.Display, "/rate-limit-options") {
+			limits = append(limits, t)
+		}
 	}
-	src.Items = len(out)
-	span(&src, out, o.Loc)
-	return out, src
+	src.Items = len(prompts)
+	span(&src, prompts, o.Loc)
+	return prompts, limits, src
 }
 
 // parseTS accepts epoch seconds, epoch milliseconds or RFC 3339.

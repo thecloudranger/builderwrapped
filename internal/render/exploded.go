@@ -33,9 +33,11 @@ func Exploded(st *scan.Stats, o Opts) string {
 
 	t := verdict(st)
 	y := below + 30
-	s.text(margin, y, 26, "body", 400, "Site inspector:", `opacity=".8"`)
-	s.text(margin+190, y, 34, "display", 700, t.name, `fill="`+hivis+`"`)
-	s.text(margin+190+len(t.name)*34*34/100+22, y, 26, "body", 400, t.why(st), `opacity=".8"`)
+	const lead = "Site inspector's verdict:"
+	nameX := margin + len(lead)*26*42/100 + 16 // Instrument Sans: ~0.42em a character
+	s.text(margin, y, 26, "body", 400, lead, `opacity=".8"`)
+	s.text(nameX, y, 34, "display", 700, t.name, `fill="`+hivis+`"`)
+	s.text(nameX+len(t.name)*34*36/100+16, y, 26, "body", 400, t.why(st), `opacity=".8"`)
 	return s.close(st, o, "shell history, git, agent logs and the disk")
 }
 
@@ -70,25 +72,31 @@ var trades = []trade{
 	{"Demolition crew",
 		func(st *scan.Stats) bool { return st.Exploded.RiskyCommands >= 40 },
 		func(st *scan.Stats) string {
-			return fmt.Sprintf("%d things knocked down on purpose", st.Exploded.RiskyCommands)
+			return fmt.Sprintf("for %d teardowns", st.Exploded.RiskyCommands)
 		}},
 	{"Scaffolder",
 		func(st *scan.Stats) bool {
 			return st.ReposStarted >= 20 && (st.ReposStarted-st.ReposAlive)*10 >= st.ReposStarted*6
 		},
-		func(st *scan.Stats) string { return "puts up more frames than it finishes" }},
+		func(st *scan.Stats) string { return "for raising more frames than it finished" }},
 	{"Night-shift welder",
 		func(st *scan.Stats) bool { return nightShare(st) >= .4 },
-		func(st *scan.Stats) string { return fmt.Sprintf("%.0f%% of prompts after 10pm", nightShare(st)*100) }},
+		func(st *scan.Stats) string {
+			return fmt.Sprintf("for %.0f%% of prompts after 10pm", nightShare(st)*100)
+		}},
 	{"Site foreman",
 		func(st *scan.Stats) bool { return len(st.Harnesses) >= 3 },
-		func(st *scan.Stats) string { return fmt.Sprintf("ran %d harnesses on one site", len(st.Harnesses)) }},
+		func(st *scan.Stats) string {
+			return fmt.Sprintf("for running %d harnesses on one site", len(st.Harnesses))
+		}},
 	{"Bricklayer",
 		func(st *scan.Stats) bool { return st.LongestStreak >= 30 },
-		func(st *scan.Stats) string { return fmt.Sprintf("a course a day for %d days", st.LongestStreak) }},
+		func(st *scan.Stats) string {
+			return fmt.Sprintf("for a course a day, %d days straight", st.LongestStreak)
+		}},
 	{"Apprentice",
 		func(*scan.Stats) bool { return true },
-		func(*scan.Stats) string { return "first year on site" }},
+		func(*scan.Stats) string { return "for a first year on site" }},
 }
 
 func verdict(st *scan.Stats) trade {

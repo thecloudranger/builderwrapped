@@ -103,8 +103,8 @@ func TestTranscriptsCountWreckage(t *testing.T) {
 	write(t, filepath.Join(h, ".claude", "projects", "-x", "s.jsonl"), body)
 	f := readTranscripts(opts(h), "")
 	w := f.wreck
-	if w.AbsolutelyRight != 2 || w.RiskyCommands != 2 || w.UsageLimits != 1 {
-		t.Errorf("got %+v; want 2 absolutely right, 2 risky, 1 usage limit", w)
+	if w.AbsolutelyRight != 2 || w.RiskyCommands != 2 || distinctHours(f.limits) != 1 {
+		t.Errorf("got %+v and %d limits; want 2 absolutely right, 2 risky, 1 usage limit", w, distinctHours(f.limits))
 	}
 }
 

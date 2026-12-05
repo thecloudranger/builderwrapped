@@ -126,6 +126,7 @@ func Run(o Options) (*Stats, error) {
 			st.HourCounts[t.In(o.Loc).Hour()]++
 		}
 		st.Exploded.add(u.wreck)
+		st.Exploded.UsageLimits += distinctHours(u.limits)
 		if h := u.harness(r.name); src.Found || h.Tokens > 0 {
 			st.Harnesses = append(st.Harnesses, h)
 			st.Prompts += h.Prompts
@@ -186,6 +187,16 @@ func Run(o Options) (*Stats, error) {
 	dayStats(st, days, promptDays)
 	st.Days = days
 	return st, nil
+}
+
+// distinctHours counts the different hours in ts: a limit shows up as a notice, an
+// error and a command within minutes, and should count once.
+func distinctHours(ts []time.Time) int {
+	seen := map[int64]bool{}
+	for _, t := range ts {
+		seen[t.Unix()/3600] = true
+	}
+	return len(seen)
 }
 
 // SourceNames lists the sources in the order Run reads them.

@@ -43,6 +43,7 @@ func (h HarnessUse) Top() (ModelUse, bool) {
 type usage struct {
 	prompts []time.Time
 	tokens  map[string]int64
+	limits  []time.Time // moments the harness stopped at its usage limit
 	wreck   Wreckage
 }
 
@@ -80,8 +81,8 @@ func (u usage) harness(name string) HarnessUse {
 // its stats cache, which keeps daily totals after the transcripts are deleted.
 func claudeUsage(o Options) (usage, Source) {
 	u := newUsage()
-	prompts, src := claudePrompts(o)
-	u.prompts = prompts
+	prompts, limits, src := claudePrompts(o)
+	u.prompts, u.limits = prompts, limits
 	var cache struct {
 		DailyModelTokens []struct {
 			Date          string           `json:"date"`
@@ -106,6 +107,7 @@ func claudeUsage(o Options) (usage, Source) {
 		u.tokens[m] += n
 	}
 	u.wreck = t.wreck
+	u.limits = append(u.limits, t.limits...)
 	return u, src
 }
 
@@ -121,9 +123,15 @@ func codexUsage(o Options) (usage, Source) {
 				Timestamp string `json:"timestamp"`
 				Type      string `json:"type"`
 				Payload   struct {
-					Type  string `json:"type"`
-					Model string `json:"model"`
-					Info  *struct {
+					Type   string `json:"type"`
+					Model  string `json:"model"`
+					Limits *struct {
+						Primary, Secondary *struct {
+							Used    float64 `json:"used_percent"`
+							ResetAt int64   `json:"resets_at"`
+						}
+					} `json:"rate_limits"`
+					Info *struct {
 						Last struct {
 							Input  int64 `json:"input_tokens"`
 							Cached int64 `json:"cached_input_tokens"`
@@ -141,9 +149,21 @@ func codexUsage(o Options) (usage, Source) {
 				if t, ok := parseTS(e.Timestamp); ok {
 					u.prompts = append(u.prompts, t)
 				}
-			case e.Payload.Type == "token_count" && e.Payload.Info != nil && model != "":
-				l := e.Payload.Info.Last
-				u.tokens[model] += l.Input - l.Cached + l.Output
+			case e.Payload.Type == "token_count":
+				if e.Payload.Info != nil && model != "" {
+					l := e.Payload.Info.Last
+					u.tokens[model] += l.Input - l.Cached + l.Output
+				}
+				if r := e.Payload.Limits; r != nil {
+					for _, w := range []*struct {
+						Used    float64 `json:"used_percent"`
+						ResetAt int64   `json:"resets_at"`
+					}{r.Primary, r.Secondary} {
+						if w != nil && w.Used >= 100 {
+							u.limits = append(u.limits, time.Unix(w.ResetAt, 0)) // one per window
+						}
+					}
+				}
 			}
 		})
 		if ok {
