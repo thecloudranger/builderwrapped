@@ -18,6 +18,17 @@ Removed. Internal refactors and test-only changes are left out.
 
 - The "what exploded" sheet says "prompts where you vented": the count is a keyword match,
   not a swearing count.
+- The suggested post says "no AI calls" instead of "0 tokens", which read as your own usage.
+- Free disk space uses decimal GB in the terminal too, so it matches the sheets.
+
+### Fixed
+
+- Commits dated after the scan (a wrong clock or a rewritten date) are no longer counted.
+- Two copies of one repo on the same machine count as one repo; they no longer show up as
+  shared commits.
+- On a year with no token logs or transcripts, the vibes sheet says "no token logs left" or
+  "needs transcripts" instead of showing 0 models, 0 tokens and ×0.
+- "of 1 new repos" reads "of 1 new repo".
 
 ## [0.1.0] - 2026-12-05
 

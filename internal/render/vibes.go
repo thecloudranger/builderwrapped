@@ -28,12 +28,16 @@ func Vibes(st *scan.Stats, o Opts) string {
 	if len(hs) > 0 {
 		s.harnessMix(hs, top)
 	}
-	s.facts(
-		fact{fmt.Sprint(st.Models), "models used"},
-		fact{short(st.Tokens), "tokens in and out"},
-		fact{fmt.Sprintf("%d days", st.LongestStreak), "longest streak"},
-		fact{fmt.Sprintf("×%d", st.Exploded.AbsolutelyRight), `"you're absolutely right"`}, // the receipt splits said from written
-	)
+	// With no token logs left, 0 would read as "used none": say it wasn't measured.
+	models, tokens := fact{fmt.Sprint(st.Models), "models used"}, fact{short(st.Tokens), "tokens in and out"}
+	if st.Tokens == 0 {
+		models, tokens = fact{"—", "models: no token logs left"}, fact{"—", "tokens: no token logs left"}
+	}
+	right := fact{fmt.Sprintf("×%d", st.Exploded.AbsolutelyRight), `"you're absolutely right"`} // the receipt splits said from written
+	if !anyMeasured(st) {
+		right = fact{"—", `"you're absolutely right": needs transcripts`}
+	}
+	s.facts(models, tokens, fact{fmt.Sprintf("%d days", st.LongestStreak), "longest streak"}, right)
 	return s.close(st, o, "prompt log, token logs and shell history")
 }
 
@@ -163,3 +167,14 @@ func ModelName(id string) string {
 }
 
 var modelWords = map[string]string{"gpt": "GPT", "deepseek": "DeepSeek", "qwen": "Qwen", "glm": "GLM", "kimi": "Kimi"}
+
+// anyMeasured reports whether agent transcripts covered any month: counts that come
+// only from transcripts are unknown, not zero, when none did.
+func anyMeasured(st *scan.Stats) bool {
+	for _, m := range st.Months {
+		if m.Confidence == scan.Measured {
+			return true
+		}
+	}
+	return false
+}

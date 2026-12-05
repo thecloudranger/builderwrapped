@@ -120,3 +120,40 @@ func TestMissingSourcesAreReported(t *testing.T) {
 		}
 	}
 }
+
+func TestClonesCountOnceAndFutureCommitsAreSkipped(t *testing.T) {
+	h := fakeHome(t)
+	run := func(dir string, env []string, args ...string) {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir}, args...)...)
+		c.Env = append(append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "HOME="+h), env...)
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	// A second copy of the same repo, as when a project is cloned twice.
+	run(filepath.Join(h, "code"), nil, "clone", "-q", "demo", "demo-copy")
+	// A commit dated two days from now: a wrong clock, not something that happened.
+	future := time.Now().Add(48 * time.Hour).UTC().Format(time.RFC3339)
+	run(filepath.Join(h, "code", "demo"), []string{"GIT_AUTHOR_DATE=" + future, "GIT_COMMITTER_DATE=" + future},
+		"commit", "-q", "--allow-empty", "-m", "from the future")
+
+	for _, year := range []int{2026, time.Now().Add(48 * time.Hour).Year()} {
+		st, err := Run(Options{Home: h, Year: year, Loc: time.UTC})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if year == 2026 && (st.Commits != 2 || st.ReposStarted != 1) {
+			t.Errorf("%d: commits %d, repos %d; want 2 and 1 with the clone counted once", year, st.Commits, st.ReposStarted)
+		}
+		if st.SharedCommits != 0 || st.Machines[0].Repos != 1 {
+			t.Errorf("%d: shared %d, machine repos %d; one machine shares nothing and has 1 repo", year, st.SharedCommits, st.Machines[0].Repos)
+		}
+		futureDay := future[:10]
+		for _, c := range st.Ledger.Commits {
+			if c.Day == futureDay {
+				t.Errorf("%d: a commit dated %s was counted", year, futureDay)
+			}
+		}
+	}
+}

@@ -237,3 +237,20 @@ func TestSitesAppearsOnlyForSeveralMachines(t *testing.T) {
 		t.Error("what exploded should be the last of six with a sites sheet")
 	}
 }
+
+func TestVibesSaysNotMeasuredInsteadOfZero(t *testing.T) {
+	st := fixture()
+	st.Tokens, st.Models, st.Exploded.AbsolutelyRight = 0, 0, 0
+	for i := range st.Months {
+		st.Months[i].Confidence = scan.Rebuilt
+	}
+	svg := Vibes(st, Opts{})
+	for _, want := range []string{"no token logs left", "needs transcripts"} {
+		if !strings.Contains(svg, want) {
+			t.Errorf("vibes on a rebuilt year should say %q", want)
+		}
+	}
+	if strings.Contains(svg, "×0") {
+		t.Error("vibes shows ×0 for a count it couldn't measure")
+	}
+}

@@ -151,8 +151,9 @@ func freeBytes(path string) (uint64, bool) {
 	return free, ok
 }
 
+// humanBytes writes decimal units the way disks are sold, as the story's sheets do.
 func humanBytes(n uint64) string {
-	const unit = 1024
+	const unit = 1000
 	if n < unit {
 		return "<1 KB"
 	}
