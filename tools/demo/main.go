@@ -128,8 +128,19 @@ func demoHeader(story string) string {
 		`<meta name="twitter:card" content="summary_large_image">` +
 		`<meta name="twitter:image" content="https://builderwrapped.pages.dev/og.png">`
 	story = strings.Replace(story, "</title>", "</title>"+meta, 1)
+	// A back bar pinned to the top: the demo is a long page, and the way home must stay in view.
+	back := `<style>.demoback{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;` +
+		`padding:12px max(20px,calc(50% - 560px));background:#0C1838;border-bottom:2px solid #FF5B14;font:600 16px/1.2 "Instrument Sans",system-ui,sans-serif}` +
+		`.demoback a{color:#0C1838;background:#EAF0FB;padding:10px 16px;text-decoration:none;font-weight:700;white-space:nowrap}` +
+		`.demoback a:hover,.demoback a:focus-visible{background:#FFD23F;outline:none}` +
+		`.demoback span{color:#EAF0FB;opacity:.8}@media(max-width:560px){.demoback span{font-size:14px}}</style>` +
+		`<nav class="demoback"><a href="../">← Back to builderwrapped</a><span>A demo year: the numbers are made up.</span></nav>`
+	story = strings.Replace(story, "<body>", "<body>"+back, 1)
+	if !strings.Contains(story, back) {
+		must(fmt.Errorf("the story has no <body> tag; update demoHeader"))
+	}
 	return re.ReplaceAllLiteralString(story, `<header><b><a href="../" style="color:inherit;text-decoration:none">builderwrapped</a></b>`+
-		`<span>A demo year with made-up numbers. <a href="../" style="color:inherit">Install builderwrapped</a> to draw yours.</span></header>`)
+		`<span><a href="../#install" style="color:inherit">Install builderwrapped</a> to draw your own year.</span></header>`)
 }
 
 func must(err error) {
