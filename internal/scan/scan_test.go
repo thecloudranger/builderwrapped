@@ -86,6 +86,12 @@ func TestRun(t *testing.T) {
 	if st.LongestStreak != 2 {
 		t.Errorf("streak = %d, want 2 (Apr 7-8)", st.LongestStreak)
 	}
+	if st.StreakStart != "2026-04-07" || st.StreakEnd != "2026-04-08" {
+		t.Errorf("streak dates = %s..%s", st.StreakStart, st.StreakEnd)
+	}
+	if st.Days["2026-04-07"] != 3 { // 2 prompts + 1 commit
+		t.Errorf("days[Apr 7] = %d, want 3", st.Days["2026-04-07"])
+	}
 	for _, m := range st.Months {
 		if m.Confidence != "rebuilt" {
 			t.Errorf("%s confidence = %s, want rebuilt until token data lands", m.Month, m.Confidence)

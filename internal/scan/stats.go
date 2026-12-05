@@ -48,12 +48,17 @@ type Stats struct {
 	Launches     map[string]int `json:"launches"`
 	Harness      string         `json:"harness_of_the_year"`
 
-	ActiveDays    int     `json:"active_days"`
-	LongestStreak int     `json:"longest_streak_days"`
-	BusiestDay    string  `json:"busiest_day"`
-	BusiestDayN   int     `json:"busiest_day_prompts"`
-	HourCounts    [24]int `json:"hour_counts"` // prompts by local hour
-	FirstActive   string  `json:"first_active"`
+	ActiveDays    int    `json:"active_days"`
+	LongestStreak int    `json:"longest_streak_days"`
+	StreakStart   string `json:"longest_streak_start"`
+	StreakEnd     string `json:"longest_streak_end"`
+	// Days maps each active date to prompts + commits. 0 means the day was
+	// active (a harness was started) but nothing was counted.
+	Days        map[string]int `json:"days"`
+	BusiestDay  string         `json:"busiest_day"`
+	BusiestDayN int            `json:"busiest_day_prompts"`
+	HourCounts  [24]int        `json:"hour_counts"` // prompts by local hour
+	FirstActive string         `json:"first_active"`
 }
 
 // Run scans everything Options points at.
@@ -72,7 +77,8 @@ func Run(o Options) (*Stats, error) {
 		}
 		return m
 	}
-	days := map[string]int{}
+	days := map[string]int{}       // prompts + commits per date
+	promptDays := map[string]int{} // prompts per date, for the busiest day
 
 	// Claude Code prompt log: one line per prompt the person typed.
 	prompts, src := claudePrompts(o)
@@ -81,6 +87,7 @@ func Run(o Options) (*Stats, error) {
 		month(t).Prompts++
 		st.Prompts++
 		days[t.In(o.Loc).Format("2006-01-02")]++
+		promptDays[t.In(o.Loc).Format("2006-01-02")]++
 		st.HourCounts[t.In(o.Loc).Hour()]++
 	}
 
@@ -99,10 +106,7 @@ func Run(o Options) (*Stats, error) {
 	for _, t := range g.Commits {
 		month(t).Commits++
 		st.Commits++
-		d := t.In(o.Loc).Format("2006-01-02")
-		if _, ok := days[d]; !ok {
-			days[d] = 0
-		}
+		days[t.In(o.Loc).Format("2006-01-02")]++
 	}
 	for _, t := range g.RepoStarts {
 		month(t).ReposStarted++
@@ -122,7 +126,8 @@ func Run(o Options) (*Stats, error) {
 	sort.Slice(st.Months, func(i, j int) bool { return st.Months[i].Month < st.Months[j].Month })
 
 	st.Harness = top(st.Launches)
-	dayStats(st, days)
+	dayStats(st, days, promptDays)
+	st.Days = days
 	return st, nil
 }
 
@@ -143,7 +148,7 @@ func top(m map[string]int) string {
 	return best
 }
 
-func dayStats(st *Stats, days map[string]int) {
+func dayStats(st *Stats, days, promptDays map[string]int) {
 	keys := make([]string, 0, len(days))
 	for k := range days {
 		keys = append(keys, k)
@@ -154,20 +159,20 @@ func dayStats(st *Stats, days map[string]int) {
 		return
 	}
 	st.FirstActive = keys[0]
-	run, prev := 0, time.Time{}
+	run, prev, start := 0, time.Time{}, ""
 	for _, k := range keys {
 		d, _ := time.Parse("2006-01-02", k)
 		if !prev.IsZero() && d.Sub(prev) == 24*time.Hour {
 			run++
 		} else {
-			run = 1
+			run, start = 1, k
 		}
 		if run > st.LongestStreak {
-			st.LongestStreak = run
+			st.LongestStreak, st.StreakStart, st.StreakEnd = run, start, k
 		}
 		prev = d
-		if days[k] > st.BusiestDayN {
-			st.BusiestDay, st.BusiestDayN = k, days[k]
+		if promptDays[k] > st.BusiestDayN {
+			st.BusiestDay, st.BusiestDayN = k, promptDays[k]
 		}
 	}
 }
