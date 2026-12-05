@@ -24,6 +24,7 @@ archives:
     formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
+      - LICENSE
       - README.md
       - CHANGELOG.md
 
@@ -43,6 +44,7 @@ homebrew_casks:
     skip_upload: '{{ if index .Env "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
     homepage: https://github.com/thecloudranger/builderwrapped
     description: Your year as an AI builder, drawn from what's on your machine
+    license: MIT
     binaries: [builderwrapped]
     hooks:
       post:

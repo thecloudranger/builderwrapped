@@ -23,3 +23,8 @@ on Android in Termux too. `install.sh` and `npx` check each download against the
 `checksums.txt`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 Status: early. See [design/DESIGN.md](design/DESIGN.md) for the look.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The bundled fonts are under the SIL Open Font License
+(`internal/render/fonts/`), and the harness icons are covered by `internal/render/icons/NOTICE.md`.

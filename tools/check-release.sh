@@ -48,8 +48,8 @@ TARGETS="darwin_amd64 darwin_arm64 linux_amd64 linux_arm64"
 for t in $TARGETS; do
   a="$DIST/builderwrapped_${VERSION}_${t}.tar.gz"
   [ -f "$a" ] || { bad "$t archive exists"; continue; }
-  check "$t archive holds the binary, README and CHANGELOG" \
-    sh -c "[ \"\$(tar -tzf '$a' | LC_ALL=C sort | tr '\n' ' ')\" = 'CHANGELOG.md README.md builderwrapped ' ]"
+  check "$t archive holds the binary, LICENSE, README and CHANGELOG" \
+    sh -c "[ \"\$(tar -tzf '$a' | LC_ALL=C sort | tr '\n' ' ')\" = 'CHANGELOG.md LICENSE README.md builderwrapped ' ]"
   mkdir -p "$WORK/bin/$t" && tar -xzf "$a" -C "$WORK/bin/$t" builderwrapped
 done
 
@@ -145,7 +145,7 @@ else
   check "install.sh on this Mac (curl, file://)" bash -c "BUILDERWRAPPED_VERSION=$VERSION BUILDERWRAPPED_BASE_URL=file://$DIST BUILDERWRAPPED_INSTALL_DIR=$WORK/macbin sh site/install.sh && $WORK/macbin/builderwrapped version | grep -q '$VERSION'"
 
   # The npm package, packed exactly as it would be published, with the snapshot's version.
-  cp -R npm "$WORK/npm" && (cd "$WORK/npm" && npm version --no-git-tag-version "$VERSION" >/dev/null && npm pack --silent >/dev/null)
+  cp -R npm "$WORK/npm" && cp LICENSE "$WORK/npm/" && (cd "$WORK/npm" && npm version --no-git-tag-version "$VERSION" >/dev/null && npm pack --silent >/dev/null)
   TGZ="$(ls "$WORK"/npm/builderwrapped-*.tgz 2>/dev/null | head -n 1)"
   if [ -z "$TGZ" ]; then bad "npm pack"; else
     ok "npm pack ($(tar -tzf "$TGZ" | tr '\n' ' '))"
