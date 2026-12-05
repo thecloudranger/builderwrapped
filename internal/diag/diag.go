@@ -105,12 +105,7 @@ func Clean(s string) string {
 	re, u := homeRe, uname
 	mu.Unlock()
 	if re != nil {
-		s = re.ReplaceAllStringFunc(s, func(m string) string {
-			if strings.HasSuffix(m, "/") || strings.HasSuffix(m, `\`) {
-				return "~" + string(filepath.Separator)
-			}
-			return "~"
-		})
+		s = re.ReplaceAllString(s, "~")
 	}
 	if len(u) >= 3 {
 		s = strings.ReplaceAll(s, u, "<user>")
