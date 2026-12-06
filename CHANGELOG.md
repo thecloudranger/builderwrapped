@@ -9,6 +9,11 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+### Changed
+
+- The skill no longer installs builderwrapped. If it isn't on the PATH, the skill stops
+  and points to the README's Install section.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
