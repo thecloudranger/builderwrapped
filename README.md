@@ -87,7 +87,7 @@ counts, file sizes, timings and errors. Your home folder shows as `~`, your user
 then attach it to an [issue](https://github.com/thecloudranger/builderwrapped/issues). If
 builderwrapped fails or crashes, it saves the log without being asked.
 
-Status: early. See [design/DESIGN.md](design/DESIGN.md) for the look.
+Status: early. See [design/DESIGN.md](design/DESIGN.md) for the look, and [CONTRIBUTING.md](CONTRIBUTING.md) to fix or add something.
 
 ## License
 
