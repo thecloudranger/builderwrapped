@@ -12,14 +12,14 @@ Wrapped tools that read agent transcripts stop at 30 days, because Claude Code d
 
 ```sh
 brew install --cask thecloudranger/tap/builderwrapped      # macOS and Linux
-curl -fsSL https://builderwrapped.pages.dev/install.sh | sh  # macOS, Linux, Termux
+curl -fsSL https://builderwrapped.com/install.sh | sh  # macOS, Linux, Termux
 go install github.com/thecloudranger/builderwrapped@latest # with Go
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-irm https://builderwrapped.pages.dev/install.ps1 | iex
+irm https://builderwrapped.com/install.ps1 | iex
 ```
 
 Then run `builderwrapped`. It reads your year, draws the story and opens it in your browser.

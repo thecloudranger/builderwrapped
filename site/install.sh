@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install builderwrapped from its GitHub release.
 #
-#   curl -fsSL https://builderwrapped.pages.dev/install.sh | sh
+#   curl -fsSL https://builderwrapped.com/install.sh | sh
 #
 # It downloads the archive for your OS and CPU, checks it against the release's
 # checksums.txt, and puts the binary in ~/.local/bin ($PREFIX/bin on Termux).
@@ -30,7 +30,7 @@ fi
 case "$(uname -s)" in
   Darwin) os=darwin ;;
   Linux) os=linux ;; # Termux reports Linux too; the static Linux binary runs there
-  MINGW* | MSYS* | CYGWIN*) die "on Windows, use PowerShell: irm https://builderwrapped.pages.dev/install.ps1 | iex" ;;
+  MINGW* | MSYS* | CYGWIN*) die "on Windows, use PowerShell: irm https://builderwrapped.com/install.ps1 | iex" ;;
   *) die "no build for $(uname -s) yet (macOS and Linux, including Termux, are supported)" ;;
 esac
 case "$(uname -m)" in
