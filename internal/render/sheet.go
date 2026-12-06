@@ -180,6 +180,24 @@ func (s *sheet) wrap(x, y, size int, font string, weight int, str string, perLin
 	return y
 }
 
+// chips sets commands as code on tinted chips, flowing left to right from x and onto
+// a new line past width, and returns the y below the last row.
+func (s *sheet) chips(x, y, width int, cmds []string) int {
+	const size, h, gap = 20, 32, 8
+	cx := x
+	for _, c := range cmds {
+		w := int(float64(len(c))*.6*size) + 16 // monospace: 0.6em a character
+		if cx > x && cx+w > x+width {
+			cx, y = x, y+h+gap
+		}
+		s.f(`<rect x="%d" y="%d" width="%d" height="%d" rx="4" fill="%s" opacity=".18"/>`, cx, y-h+9, w, h, s.ink)
+		s.f(`<text x="%d" y="%d" font-size="%d" fill="%s" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace" direction="ltr">%s</text>`,
+			cx+8, y, size, s.ink, html.EscapeString(c))
+		cx += w + gap
+	}
+	return y + h
+}
+
 // lockup draws the wordmark as the teaser and site set it: "builderwrapped" in Big
 // Shoulders Black, a hi-vis rule under it, and the year beside it. The word is fitted
 // to a fixed width so the rule always matches it, whatever font the viewer falls back to.
@@ -263,9 +281,17 @@ func (s *sheet) facts(fs ...fact) {
 	for _, f := range fs {
 		size = min(size, fitSize(f.value, colW-16, 74))
 	}
+	// Arabic figures carry letters that drop below the line ("50 يوم"), so the row
+	// rides higher to keep them off the labels.
+	valueY := top + 95
+	for _, f := range fs {
+		if hasRTL(f.value) {
+			valueY = top + 95 - size/4
+		}
+	}
 	for i, f := range fs {
 		x := margin + i*colW
-		s.text(x, top+95, size, "display", 900, f.value)
+		s.text(x, valueY, size, "display", 900, f.value)
 		// Labels get two lines; a longer one is set smaller until it fits in two.
 		size := 24
 		for size > 16 && len(wrapWords(f.label, (colW-12)*19/(size*10))) > 2 {

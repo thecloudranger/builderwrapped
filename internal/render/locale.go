@@ -4,6 +4,7 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"sort"
 	"strings"
 	"sync"
@@ -159,16 +160,112 @@ func hasRTL(s string) bool {
 }
 
 // ems is how wide s runs, in ems, given how wide one Latin character of the font is.
+// Arabic is measured from the shaped widths of the locale's own font (joinedEms);
+// latin under .45 means a headline face, at or over it a body face.
 func ems(s string, latin float64) float64 {
 	w := 0.0
-	for _, r := range s {
+	rs := []rune(s)
+	for i := 0; i < len(rs); i++ {
+		r := rs[i]
 		switch {
 		case wide(r):
 			w += 1.02
 		case isRTL(r):
-			w += latin * 1.4 // the Kufi faces run wide
+			j := i
+			for j < len(rs) && (isRTL(rs[j]) || (rs[j] == ' ' && j+1 < len(rs) && isRTL(rs[j+1]))) {
+				j++
+			}
+			w += joinedEms(rs[i:j], latin < .45)
+			i = j - 1
 		default:
 			w += latin
+		}
+	}
+	return w
+}
+
+//go:embed fonts/*-widths.json
+var widthFS embed.FS
+
+// shaped holds each Arabic letter's width in its four forms (alone, first, middle,
+// last), for the headline and the body face; tools/fonts/locales.py writes it.
+var shaped = map[bool]map[rune][4]float64{}
+var lamAlef = map[bool][4]float64{}
+
+func init() {
+	files, _ := fs.Glob(widthFS, "fonts/*-widths.json")
+	for _, f := range files {
+		data, _ := widthFS.ReadFile(f)
+		var t map[string]map[string][4]float64
+		if json.Unmarshal(data, &t) != nil {
+			continue
+		}
+		for role, forms := range t {
+			display := role == "display"
+			if shaped[display] == nil {
+				shaped[display] = map[rune][4]float64{}
+			}
+			for k, v := range forms {
+				if k == "\u0644\u0627" {
+					lamAlef[display] = v
+					continue
+				}
+				shaped[display][[]rune(k)[0]] = v
+			}
+		}
+	}
+}
+
+// joinsBoth reports letters that join on both sides; rightOnly those that join only
+// to the letter before them (alef, dal, ra, waw and their kin).
+func rightOnly(r rune) bool {
+	switch r {
+	case 0x622, 0x623, 0x624, 0x625, 0x627, 0x629, 0x62F, 0x630, 0x631, 0x632, 0x648, 0x649, 0x671:
+		return true
+	}
+	return false
+}
+
+func joins(r rune) bool { return r >= 0x620 && r <= 0x64A && r != 0x621 || r == 0x640 || r == 0x671 }
+
+func isAlef(r rune) bool { return r == 0x622 || r == 0x623 || r == 0x625 || r == 0x627 }
+
+// joinedEms adds up a run of Arabic, picking each letter's form from its neighbours.
+func joinedEms(rs []rune, display bool) float64 {
+	table := shaped[display]
+	w := 0.0
+	for i := 0; i < len(rs); i++ {
+		r := rs[i]
+		if r >= 0x64B && r <= 0x65F || r == 0x670 { // vowel marks sit on the letter
+			continue
+		}
+		prev := i > 0 && joins(rs[i-1]) && !rightOnly(rs[i-1])
+		if r == 0x644 && i+1 < len(rs) && isAlef(rs[i+1]) { // lam-alef is one glyph
+			f := lamAlef[display]
+			if prev {
+				w += f[3]
+			} else {
+				w += f[0]
+			}
+			i++
+			continue
+		}
+		next := joins(r) && !rightOnly(r) && i+1 < len(rs) && joins(rs[i+1])
+		form := 0
+		switch {
+		case prev && next:
+			form = 2
+		case next:
+			form = 1
+		case prev:
+			form = 3
+		}
+		if f, ok := table[r]; ok {
+			w += f[form]
+		} else if r == ' ' {
+			w += .25
+		} else {
+			w += .5
 		}
 	}
 	return w

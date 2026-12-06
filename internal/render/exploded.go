@@ -25,9 +25,9 @@ func Exploded(st *scan.Stats, o Opts) string {
 	top := s.hero(h)
 	s.hazardTape(top - 20)
 
-	s.factGrid(top+140, 3, []fact{
+	s.factGrid(top+140, 3, map[int][]string{1: {"rm -rf", "reset --hard", "push --force"}}, []fact{
 		{commaInt(st.ReposStarted - st.ReposAlive), l.n("exploded.quiet", st.ReposStarted, commaInt(st.ReposStarted))},
-		{commaInt(w.RiskyCommands), l.t("exploded.risky")},
+		{commaInt(w.RiskyCommands), ""}, // labelled with the commands themselves, below
 		{commaInt(w.UsageLimits), l.t("exploded.limits")},
 		{commaInt(w.Vented), l.t("exploded.vented")},
 		{commaInt(afterMidnight(st)), l.t("exploded.midnight")},
@@ -92,12 +92,23 @@ func (s *sheet) hazardTape(y int) {
 
 // factGrid writes figures cols to a row, each with a label of up to two lines, and
 // returns the y below the last row.
-func (s *sheet) factGrid(top, cols int, fs []fact) (bottom int) {
+// chips maps a fact's index to commands that stand in for its label.
+func (s *sheet) factGrid(top, cols int, chips map[int][]string, fs []fact) (bottom int) {
 	const size, labelSize, rowH = 72, 22, 130
 	colW := (W - 2*margin) / cols
+	y := top
 	for i, f := range fs {
-		x, y := margin+(i%cols)*colW, top+(i/cols)*rowH
+		if i > 0 && i%cols == 0 {
+			// The next row starts below the deepest label of this one, so a two-line
+			// label never runs into the figures under it.
+			y = max(y+rowH, bottom+62)
+		}
+		x := margin + (i%cols)*colW
 		s.text(x, y, size, "display", 900, f.value, `fill="`+s.accent+`"`)
+		if cmds := chips[i]; len(cmds) > 0 {
+			bottom = max(bottom, s.chips(x, y+38, colW-20, cmds))
+			continue
+		}
 		bottom = max(bottom, s.wrap(x, y+36, labelSize, "body", 400, f.label, (colW-20)*19/(labelSize*10)))
 	}
 	return bottom

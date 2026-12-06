@@ -102,7 +102,6 @@
     "exploded.risky_hero": "risky commands this year",
     "exploded.quiet": "of %s new repos quiet for 30 days",
     "exploded.quiet.one": "of %s new repo quiet for 30 days",
-    "exploded.risky": "rm -rf, reset --hard and force pushes",
     "exploded.limits": "usage limits hit",
     "exploded.vented": "prompts where you vented",
     "exploded.midnight": "prompts typed after midnight",

@@ -113,7 +113,6 @@
     "exploded.disk_many": "最满的硬盘（%[1]s 的 %[2]s GB）收尾当天的剩余空间",
     "exploded.risky_hero": "今年的危险命令",
     "exploded.quiet": "个仓库 30 天没动静（共新建 %s 个）",
-    "exploded.risky": "rm -rf、reset --hard 和强制推送",
     "exploded.limits": "撞上额度上限",
     "exploded.vented": "发泄情绪的提示词",
     "exploded.midnight": "午夜后输入的提示词",

@@ -113,7 +113,6 @@
     "exploded.disk_many": "가장 꽉 찬 디스크(%[1]s, %[2]s GB)의 마감일 남은 용량",
     "exploded.risky_hero": "올해의 위험한 명령",
     "exploded.quiet": "새 저장소 %s개 중 30일째 조용한 곳",
-    "exploded.risky": "rm -rf, reset --hard, force push",
     "exploded.limits": "사용량 제한 도달",
     "exploded.vented": "짜증이 묻어난 프롬프트",
     "exploded.midnight": "자정 이후 입력한 프롬프트",

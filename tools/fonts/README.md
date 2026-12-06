@@ -23,9 +23,9 @@ Locales other than English add the fonts their script needs, after the house fon
 | ja | Noto Sans JP 800 | Noto Sans JP 400, 600 |
 | zh | Noto Sans SC 800 | Noto Sans SC 400, 600 |
 | ko | Noto Sans KR 800 | Noto Sans KR 400, 600 |
-| ar | Reem Kufi 700 | Noto Kufi Arabic 400, 600 |
+| ar | Tajawal 800 | Tajawal 400, 700 |
 
-All OFL, from google/fonts; licenses are next to the subsets. The full fonts go in `tools/fonts/src/` (gitignored). After editing a locale file, rebuild its subsets so new characters are covered:
+All OFL, from google/fonts; licenses are next to the subsets. The full fonts go in `tools/fonts/src/` (gitignored). After editing a locale file, rebuild its subsets so new characters are covered (right-to-left locales also get a table of shaped letter widths, which needs `uharfbuzz`):
 
 ```sh
 .venv/bin/python tools/fonts/locales.py tools/fonts/src internal/render/fonts

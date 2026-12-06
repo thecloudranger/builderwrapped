@@ -2,21 +2,21 @@
   "code": "ar",
   "name": "العربية",
   "dir": "rtl",
-  "display_font": "Reem Kufi",
-  "body_font": "Noto Kufi Arabic",
+  "display_font": "Tajawal Display",
+  "body_font": "Tajawal",
   "fonts": [
     {
-      "family": "Reem Kufi",
+      "family": "Tajawal Display",
       "file": "ar-display.woff2",
       "weight": "700 900"
     },
     {
-      "family": "Noto Kufi Arabic",
+      "family": "Tajawal",
       "file": "ar-body-400.woff2",
       "weight": "400"
     },
     {
-      "family": "Noto Kufi Arabic",
+      "family": "Tajawal",
       "file": "ar-body-600.woff2",
       "weight": "600"
     }
@@ -113,7 +113,6 @@
     "exploded.disk_many": "باقية على أكثر هارديسك ممتلئ، %[1]s بسعة %[2]s GB",
     "exploded.risky_hero": "أوامر خطرة هالسنة",
     "exploded.quiet": "من %s ريبو جديد ساكتة من 30 يوم",
-    "exploded.risky": "rm -rf و reset --hard و force push",
     "exploded.limits": "مرات وصلت حد الاستخدام",
     "exploded.vented": "برومبتات فضفضت فيها",
     "exploded.midnight": "برومبتات بعد نص الليل",

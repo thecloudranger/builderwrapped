@@ -110,12 +110,16 @@ func (s *sheet) streak(st *scan.Stats, from [2]int) {
 	headline := l.n("diary.streak", st.LongestStreak, st.LongestStreak)
 	start, end := mustDate(st.StreakStart), mustDate(st.StreakEnd)
 	s.text(margin, y, 64, "display late", 700, headline, `fill="`+s.accent+`"`)
-	s.text(margin, y+40, 28, "body late", 400,
+	rangeY := y + 40
+	if hasRTL(headline) { // Arabic letters drop below the line; keep them off the dates
+		rangeY = y + 54
+	}
+	s.text(margin, rangeY, 28, "body late", 400,
 		l.t("diary.range", l.date(int(start.Month()), start.Day()), l.date(int(end.Month()), end.Day())))
 	if from == [2]int{} {
 		return
 	}
-	textEnd := margin + int(ems(headline, .34)*64) + 20 // Big Shoulders bold: ~0.34em a character
+	textEnd := margin + int(ems(headline, .34)*64) + 24 // Big Shoulders bold: ~0.34em a character
 	midY := y - 22
 	length := (midY - from[1]) + abs(from[0]-textEnd)
 	s.f(`<path class="line" style="--len:%d;--d:2.2s" d="M%d %dV%dH%d" fill="none" stroke="%s" stroke-width="3"/>`,

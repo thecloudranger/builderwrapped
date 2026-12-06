@@ -113,7 +113,6 @@
     "exploded.disk_many": "いちばん埋まったディスク（%[1]sの%[2]s GB）の締めの日の空き容量",
     "exploded.risky_hero": "今年の危険なコマンド",
     "exploded.quiet": "新しいリポジトリ%s個のうち、30日動きなし",
-    "exploded.risky": "rm -rf、reset --hard、force push",
     "exploded.limits": "利用上限に到達",
     "exploded.vented": "イライラが出たプロンプト",
     "exploded.midnight": "深夜0時以降のプロンプト",
