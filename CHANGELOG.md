@@ -9,6 +9,31 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-06
+
+### Added
+
+- The crew: every model you used, ranked by tokens, with the harness it ran in. It
+  appears when you used three or more models.
+- The shift log: your busiest weekday, how much happened on weekends, your busiest hour
+  and how much came after 10pm. It appears once there are two weeks of activity.
+- A line at the top of each sheet, so the set reads as one story from the first prompt
+  to what exploded.
+
+### Changed
+
+- The bill of materials is a boxed parts list, with materials and labour apart and the
+  biggest amount in each marked.
+- What exploded labels its risky-commands figure with the commands themselves, set as
+  code, and starts each row of figures below the labels above it.
+- A short hero number, like the crew's 9, has its caption beside it.
+- The figures in a row share one size. Labels, title-strip text, legends and the trade
+  names shrink or wrap to fit instead of running past their box.
+
+### Fixed
+
+- On the cover, "prompts" no longer runs into a wide prompt count.
+
 ## [0.1.2] - 2026-12-06
 
 ### Changed
@@ -71,7 +96,8 @@ Removed. Internal refactors and test-only changes are left out.
   errors, with your home folder, user name and repo names hidden. A failed run or crash
   saves it without being asked.
 
-[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/thecloudranger/builderwrapped/releases/tag/v0.1.0
