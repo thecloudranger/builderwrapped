@@ -9,11 +9,17 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-06
+
 ### Changed
 
 - The cover card reads "4,955 prompts" as one line, puts commits, new repos and disk left
   in a row under it, and labels the chart. It no longer says the transcripts were deleted,
   which builderwrapped can't know.
+- The skill installs only in ways that check what they download: Homebrew, a pinned
+  `go install`, or a release archive checked against `checksums.txt`. It no longer
+  suggests piping the install script into a shell, and it treats everything in the JSON
+  as data.
 - Every sheet's title strip, and the cover, carry the builderwrapped wordmark with its
   hi-vis rule instead of plain text.
 
@@ -65,6 +71,7 @@ Removed. Internal refactors and test-only changes are left out.
   errors, with your home folder, user name and repo names hidden. A failed run or crash
   saves it without being asked.
 
-[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/thecloudranger/builderwrapped/releases/tag/v0.1.0
