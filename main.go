@@ -141,6 +141,10 @@ func wrapCmd(args []string) {
 	handle := fs.String("handle", "", "name on the title strip (default: your GitHub user from git config)")
 	plain := fs.Bool("plain", false, "plain text output, no colors or animation")
 	stock := fs.String("stock", "mixed", "paper for the sheets: "+strings.Join(render.Stocks(), ", "))
+	// Languages are built and tested but held back until after launch: the flag
+	// comes back in one line. Until then the cards are English.
+	lang := new(string)
+	*lang = "en"
 	machine := fs.String("machine", "", `name for this computer in a merged year (default: "Mac", "Linux", "Android (Termux)"...)`)
 	var adds files
 	fs.Var(&adds, "add", "another machine's builderwrapped-<year>.json to add to this year (repeat for more)")
@@ -180,7 +184,10 @@ func wrapCmd(args []string) {
 	if !slices.Contains(render.Stocks(), *stock) {
 		fail(fmt.Errorf("unknown stock %q: pick one of %s", *stock, strings.Join(render.Stocks(), ", ")))
 	}
-	ro := render.Opts{Handle: *handle, Stock: *stock}
+	if !slices.Contains(render.Langs(), *lang) {
+		fail(fmt.Errorf("unknown language %q: pick one of %s", *lang, strings.Join(render.Langs(), ", ")))
+	}
+	ro := render.Opts{Handle: *handle, Stock: *stock, Lang: *lang}
 	if ro.Handle == "" {
 		ro.Handle = defaultHandle()
 	}

@@ -15,30 +15,31 @@ import (
 // harness leaned on most.
 func Vibes(st *scan.Stats, o Opts) string {
 	s := newSheet("vibes", o)
+	l := s.loc
 	hs := byPrompts(st.Harnesses)
-	caption := "prompts typed this year"
+	caption := l.t("vibes.caption")
 	switch len(hs) {
 	case 1:
-		caption = "prompts typed into " + hs[0].Name
+		caption = l.t("vibes.caption_one", hs[0].Name)
 	case 2, 3, 4, 5, 6:
-		caption = fmt.Sprintf("prompts across %d coding harnesses", len(hs))
+		caption = l.t("vibes.caption_many", len(hs))
 	}
-	top := s.hero(heroText{label: storyLine(st, "vibes"), number: commaInt(st.Prompts), caption: caption, overprint: s.accent})
+	top := s.hero(heroText{label: storyLine(s.loc, st, "vibes"), number: commaInt(st.Prompts), caption: caption, overprint: s.accent})
 
 	if len(hs) > 0 {
 		s.harnessMix(hs, top)
 	}
 	// With no token logs left, 0 would read as "used none": say it wasn't measured.
-	models, tokens := fact{fmt.Sprint(st.Models), "models used"}, fact{short(st.Tokens), "tokens in and out"}
+	models, tokens := fact{fmt.Sprint(st.Models), l.t("vibes.models")}, fact{short(st.Tokens), l.t("vibes.tokens")}
 	if st.Tokens == 0 {
-		models, tokens = fact{"—", "models: no token logs left"}, fact{"—", "tokens: no token logs left"}
+		models, tokens = fact{"—", l.t("vibes.models_none")}, fact{"—", l.t("vibes.tokens_none")}
 	}
-	right := fact{fmt.Sprintf("×%d", st.Exploded.AbsolutelyRight), `"you're absolutely right"`} // the receipt splits said from written
+	right := fact{fmt.Sprintf("×%d", st.Exploded.AbsolutelyRight), l.t("vibes.right")} // the receipt splits said from written
 	if !anyMeasured(st) {
-		right = fact{"—", `"you're absolutely right": needs transcripts`}
+		right = fact{"—", l.t("vibes.right_none")}
 	}
-	s.facts(models, tokens, fact{fmt.Sprintf("%d days", st.LongestStreak), "longest streak"}, right)
-	return s.close(st, o, "prompt log, token logs and shell history")
+	s.facts(models, tokens, fact{l.n("days", st.LongestStreak, st.LongestStreak), l.t("vibes.streak")}, right)
+	return s.close(st, o, l.t("source.vibes"))
 }
 
 // harnessMix draws the split bar, then one callout per harness with its top model,
@@ -60,7 +61,7 @@ func (s *sheet) harnessMix(hs []scan.HarnessUse, top int) {
 	names := make([]string, cols)
 	nameSize, bannerW := 40, 0
 	for i, h := range hs[:cols] {
-		names[i] = "no model logs"
+		names[i] = s.loc.t("vibes.no_model")
 		if m, ok := h.Top(); ok {
 			names[i] = ModelName(m.Model)
 		}
@@ -119,7 +120,12 @@ func byPrompts(hs []scan.HarnessUse) []scan.HarnessUse {
 // fitSize is the largest display size, up to largest, at which s fits in width.
 // Big Shoulders runs about half an em per character.
 func fitSize(s string, width, largest int) int {
-	return min(largest, width*9/4/max(len(s), 1))
+	return min(largest, int(float64(width)/max(ems(s, .444), .5)))
+}
+
+// fitBold is fitSize for short Big Shoulders Bold labels, which run about 0.34em a character.
+func fitBold(s string, width, largest int) int {
+	return min(largest, int(float64(width)/max(ems(s, .34), .5)))
 }
 
 //go:embed icons/*.svg

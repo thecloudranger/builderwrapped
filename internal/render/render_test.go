@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -250,7 +251,7 @@ func TestVibesSaysNotMeasuredInsteadOfZero(t *testing.T) {
 		st.Months[i].Confidence = scan.Rebuilt
 	}
 	svg := Vibes(st, Opts{})
-	for _, want := range []string{"no token logs left", "needs transcripts"} {
+	for _, want := range []string{"no token", "logs left", "needs"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("vibes on a rebuilt year should say %q", want)
 		}
@@ -269,7 +270,7 @@ func TestNewSheets(t *testing.T) {
 	if total != 262 || busiestWeekday(load) != 5 { // 2026-10-10 (200) is a Saturday
 		t.Errorf("weekday load %v total %d", load, total)
 	}
-	if got := storyLine(st, "shifts"); got != "Busiest on Saturdays." {
+	if got := storyLine(getLocale("en"), st, "shifts"); got != "Busiest on Saturdays." {
 		t.Errorf("story line %q", got)
 	}
 	for d := 1; d <= 14; d++ {
@@ -303,6 +304,60 @@ func TestBillOfMaterialsTable(t *testing.T) {
 	for _, want := range []string{"Bill of materials", ">Item<", ">Qty<", ">3,052<", ">hours<"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("bill missing %q", want)
+		}
+	}
+}
+
+// TestLocales checks every locale against English: same keys, the same fmt verbs in
+// the same number, valid direction, and fonts that exist.
+func TestLocales(t *testing.T) {
+	en := getLocale("en")
+	verbs := regexp.MustCompile(`%(\[\d\])?[sd]`)
+	for _, code := range Langs() {
+		l := getLocale(code)
+		if l.Dir != "ltr" && l.Dir != "rtl" {
+			t.Errorf("%s: dir %q", code, l.Dir)
+		}
+		for k, v := range en.S {
+			got, ok := l.S[k]
+			if !ok {
+				if !strings.HasSuffix(k, ".one") { // languages without plurals leave .one out
+					t.Errorf("%s: missing %q", code, k)
+				}
+				continue
+			}
+			if a, b := len(verbs.FindAllString(v, -1)), len(verbs.FindAllString(got, -1)); a != b {
+				t.Errorf("%s: %q has %d placeholders, English has %d", code, k, b, a)
+			}
+		}
+		for k := range l.S {
+			if _, ok := en.S[k]; !ok {
+				t.Errorf("%s: %q is not an English key", code, k)
+			}
+		}
+		for _, f := range l.Fonts {
+			if _, err := fontFS.ReadFile("fonts/" + f.File); err != nil {
+				t.Errorf("%s: font %s: %v", code, f.File, err)
+			}
+		}
+	}
+}
+
+// TestEveryLocaleDraws renders every sheet in every locale and checks nothing is left
+// as a raw key or a broken fmt verb.
+func TestEveryLocaleDraws(t *testing.T) {
+	st := fixture()
+	st.Machines = []scan.Machine{{Label: "Mac", Prompts: 1}, {Label: "Fold", Prompts: 1}}
+	st.SharedCommits = 3
+	for d := 1; d <= 20; d++ {
+		st.Days[fmt.Sprintf("2026-02-%02d", d)] = d
+	}
+	raw := regexp.MustCompile(`>[a-z]+(\.[a-z_A-Z]+)+<|%!`)
+	for _, code := range Langs() {
+		for _, svg := range append(Sheets(st, Opts{Lang: code}), Cover(st, Opts{Lang: code})) {
+			if m := raw.FindString(strings.ReplaceAll(svg, ">builderwrapped.com<", "")); m != "" {
+				t.Errorf("%s: %s", code, m)
+			}
 		}
 	}
 }

@@ -39,27 +39,12 @@ func pages() []page {
 
 // storyLine is the line at the top of a sheet. Read in order, the lines tell the year
 // as one story, so each follows from the one before whichever sheets are skipped.
-func storyLine(st *scan.Stats, id string) string {
-	switch id {
-	case "vibes":
-		return "It started with a prompt."
-	case "crew":
-		return "Then the crew showed up."
-	case "diary":
-		return "It turned into a habit."
-	case "shifts":
+func storyLine(l *locale, st *scan.Stats, id string) string {
+	if id == "shifts" {
 		load, _ := weekdayLoad(st)
-		return "Busiest on " + weekdayNames[busiestWeekday(load)] + "s."
-	case "plumbing":
-		return "The prompts became commits."
-	case "bom":
-		return "The commits added up."
-	case "sites":
-		return "On more than one machine."
-	case "exploded":
-		return "Not everything survived."
+		return l.t("story.shifts", l.list("weekdays.plural", busiestWeekday(load)))
 	}
-	return ""
+	return l.t("story." + id)
 }
 
 // Sheets draws every sheet the year has data for, in story order.
@@ -169,7 +154,7 @@ func Story(st *scan.Stats, o Opts) string {
   <span class="hint">Save a sheet or the set, then attach it to your post. Nothing posts by itself.</span>
 </nav>
 <main data-year="%[1]d" data-paper="%[3]s" data-ink="%[4]s" data-site="builderwrapped.com" data-post="%[8]s">
-`, st.Year, FontFaceCSS(), navy, chalk, hivis, html.EscapeString(Receipt(st)), shareLinks(st), html.EscapeString(PostText(st)))
+`, st.Year, FontFaceCSS(o.Lang), navy, chalk, hivis, html.EscapeString(Receipt(st)), shareLinks(st), html.EscapeString(PostText(st)))
 	ids := []string{"cover"}
 	for _, p := range pages() {
 		if p.ready(st) {

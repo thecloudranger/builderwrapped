@@ -13,28 +13,31 @@ const cardW, cardH = 1200, 675
 // the plumbing chart in miniature. It is the image a share carries.
 func Cover(st *scan.Stats, o Opts) string {
 	s := newSheetSized("cover", o, cardW, cardH)
+	l := s.loc
 	const split = 640 // left column ends, chart begins
 	s.lockup(margin, 118, 36, st.Year)
-	// The number and what it counts sit on one baseline: "4,955 prompts".
-	n := commaInt(st.Prompts)
-	size := heroFit(n, split-margin-24)
-	s.f(`<text x="%d" y="%d" class="display hero" font-size="%d" font-weight="900">%s<tspan class="display" font-size="%d" font-weight="700" dx="%d">prompts</tspan></text>`,
-		margin-4, 316, size, n, 46, 14)
+	// The number and what it counts sit on one baseline: "4,955 prompts". The word is a
+	// separate text placed after the number, so right-to-left words can't jump ahead of it.
+	n, word := commaInt(st.Prompts), l.t("cover.prompts")
+	wordW := int(ems(word, .4) * 46)
+	size := heroFit(n, split-margin-24, wordW)
+	s.f(`<text x="%d" y="%d" class="display hero" font-size="%d" font-weight="900">%s</text>`, margin-4, 316, size, n)
+	s.text(margin-4+int(numberEms(n)*float64(size))+14, 316, 46, "display", 700, word)
 
 	// The rest of the year as a row of facts, each number over its label.
 	type item struct{ value, label string }
-	facts := []item{{commaInt(st.Commits), "commits"}, {fmt.Sprint(st.ReposStarted), "new " + noun(st.ReposStarted, "repo")}}
+	facts := []item{{commaInt(st.Commits), l.t("cover.commits")}, {fmt.Sprint(st.ReposStarted), l.n("cover.new_repos", st.ReposStarted)}}
 	switch n := len(st.Machines); {
 	case n > 1:
-		facts = append(facts, item{fmt.Sprint(n), "machines"})
+		facts = append(facts, item{fmt.Sprint(n), l.t("cover.machines")})
 	case st.Exploded.DiskTotal > 0:
-		facts = append(facts, item{gigabytes(st.Exploded.DiskFree) + " GB", "disk left"})
+		facts = append(facts, item{gigabytes(st.Exploded.DiskFree) + " GB", l.t("cover.disk")})
 	}
 	colW := (split - margin) / 3
 	for i, f := range facts {
 		x := margin + i*colW
 		s.text(x, 410, 54, "display", 900, f.value)
-		s.text(x, 440, 20, "body", 400, f.label)
+		s.text(x, 440, min(20, int(float64(colW-8)/max(ems(f.label, .53), .5))), "body", 400, f.label)
 	}
 
 	s.monthChart(st.Calendar(), split+40, cardW-margin, 150, cardH-frame-stripH-60, 22)
@@ -45,15 +48,18 @@ func Cover(st *scan.Stats, o Opts) string {
 // chartKey names the cover chart's marks in one line above it: bars are commits, the
 // line is prompts, and hatched bars are months rebuilt without agent logs.
 func (s *sheet) chartKey(x, y int, rebuilt bool) {
+	l := s.loc
+	label := func(dx int, text string) {
+		s.text(x+dx, y, 18, "body", 400, text)
+		x += dx + int(ems(text, .53)*18) + 26
+	}
 	s.rect(x, y-14, 16, 16, s.ink, 0)
-	s.text(x+24, y, 18, "body", 400, "commits")
-	x += 118
+	label(24, l.t("cover.key_commits"))
 	s.f(`<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="4"/>`, x, y-6, x+22, y-6, s.accent)
-	s.text(x+30, y, 18, "body", 400, "prompts")
+	label(30, l.t("cover.key_prompts"))
 	if rebuilt {
-		x += 120
 		s.rect(x, y-14, 16, 16, "url(#hatch)", 2)
-		s.text(x+24, y, 18, "body", 400, "rebuilt month")
+		label(24, l.t("cover.key_rebuilt"))
 	}
 }
 
@@ -68,18 +74,16 @@ func rebuiltAny(st *scan.Stats) bool {
 	return false
 }
 
-// noun is word, plural when n isn't 1.
-func noun(n int, word string) string {
-	if n == 1 {
-		return word
-	}
-	return word + "s"
-}
-
 // heroFit picks the hero number's size so the number and the word after it fit width.
 // Big Shoulders Black digits run about 0.4em wide and a comma about 0.2em; "prompts" at
 // 46px is about 150px.
-func heroFit(n string, width int) int {
+func heroFit(n string, width, wordW int) int {
+	size := int(float64(width-14-wordW) / numberEms(n))
+	return min(size, 200)
+}
+
+// numberEms is how wide a number runs in Big Shoulders Black: digits ~0.4em, commas ~0.2em.
+func numberEms(n string) float64 {
 	em := 0.0
 	for _, r := range n {
 		if r == ',' {
@@ -88,6 +92,5 @@ func heroFit(n string, width int) int {
 			em += .4
 		}
 	}
-	size := int(float64(width-14-150) / em)
-	return min(size, 200)
+	return em
 }

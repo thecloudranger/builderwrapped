@@ -2,36 +2,41 @@ package render
 
 import (
 	"fmt"
+	"html"
 	"strings"
 
 	"github.com/thecloudranger/builderwrapped/internal/scan"
 )
-
-var monthLetters = [12]string{"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"}
 
 // Plumbing draws sheet 3: commits by month, measured months solid and rebuilt months
 // hatched, with prompts as a stepped yellow pipe running over the bars.
 func Plumbing(st *scan.Stats, o Opts) string {
 	cal := st.Calendar()
 	s := newSheet("plumbing", o)
-	caption := "commits this year"
+	l := s.loc
+	caption := l.t("plumbing.caption_none")
 	if first := firstNonZero(column(cal, func(m scan.Month) int { return m.Commits })); first >= 0 {
-		caption = fmt.Sprintf("commits since %s, across %d new repos", monthName(first), st.ReposStarted)
+		caption = l.n("plumbing.caption", st.ReposStarted, l.list("months.long", first), st.ReposStarted)
 	}
-	top := s.hero(heroText{label: storyLine(st, "plumbing"), number: commaInt(st.Commits), caption: caption})
+	top := s.hero(heroText{label: storyLine(s.loc, st, "plumbing"), number: commaInt(st.Commits), caption: caption})
 
 	s.monthChart(cal, margin, W-margin, top+20, 1030, 30)
 
-	// Legend.
+	// Legend: each key flows after the one before, so longer words push the rest along.
 	const ly = 1105
-	s.rect(margin, ly-18, 30, 22, s.ink, 2)
-	s.text(margin+42, ly, 25, "body", 400, "measured")
-	s.rect(margin+190, ly-18, 30, 22, "url(#hatch)", 2)
-	s.text(margin+232, ly, 25, "body", 400, "rebuilt: transcripts deleted")
-	s.f(`<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="6"/>`, margin+590, ly-7, margin+630, ly-7, s.accent)
-	s.text(margin+642, ly, 25, "body", 400, "prompts")
+	x := margin
+	label := func(text string) {
+		s.text(x+42, ly, 25, "body", 400, text)
+		x += 42 + int(ems(text, .53)*25) + 40
+	}
+	s.rect(x, ly-18, 30, 22, s.ink, 2)
+	label(l.t("plumbing.measured"))
+	s.rect(x, ly-18, 30, 22, "url(#hatch)", 2)
+	label(l.t("plumbing.rebuilt"))
+	s.f(`<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="6"/>`, x, ly-7, x+40, ly-7, s.accent)
+	label(l.t("plumbing.prompts"))
 
-	return s.close(st, o, "rebuilt from prompt log, git and shell history")
+	return s.close(st, o, l.t("source.plumbing"))
 }
 
 // monthChart draws commits as one bar per month between x0 and x1, from top down to
@@ -54,10 +59,11 @@ func (s *sheet) monthChart(cal [12]scan.Month, x0, x1, top, base, labelSize int)
 			if m.Confidence != scan.Measured {
 				fill = "url(#hatch)"
 			}
-			s.f(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="3"><title>%s: %d commits (%s)</title></rect>`,
-				x, float64(base)-h, w, h, fill, s.ink, monthName(i), m.Commits, confLabel(m.Confidence))
+			s.f(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="3"><title>%s</title></rect>`,
+				x, float64(base)-h, w, h, fill, s.ink, html.EscapeString(s.loc.t("plumbing.tooltip", s.loc.list("months.long", i), m.Commits, s.loc.t("conf."+string(m.Confidence)))))
 		}
-		s.text(int(x+w/2), base+labelSize*7/5, labelSize, "display", 700, monthLetters[i], `text-anchor="middle"`)
+		letter := s.loc.list("months.letters", i)
+		s.text(int(x+w/2), base+labelSize*7/5, fitBold(letter, int(cw)-4, labelSize), "display", 700, letter, `text-anchor="middle"`)
 	}
 	s.WriteString(`</g>`)
 	s.line(x0, base, x1, base, 3)
@@ -89,13 +95,6 @@ func column(cal [12]scan.Month, f func(scan.Month) int) []int {
 		out[i] = f(m)
 	}
 	return out
-}
-
-func confLabel(c scan.Confidence) string {
-	if c == scan.Measured {
-		return "measured"
-	}
-	return "rebuilt from activity"
 }
 
 func firstNonZero(xs []int) int {

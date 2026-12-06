@@ -14,41 +14,40 @@ const maxSites = 4
 // prompts and commits, side by side. It appears only when there is more than one.
 func Sites(st *scan.Stats, o Opts) string {
 	s := newSheet("sites", o)
-	ms := foldSites(st.Machines)
-	top := s.hero(heroText{label: storyLine(st, "sites"), number: fmt.Sprint(len(st.Machines)), caption: "machines, one builder"})
+	var ms []scan.Machine
+	l := s.loc
+	ms = foldSites(l, st.Machines)
+	top := s.hero(heroText{label: storyLine(l, st, "sites"), number: fmt.Sprint(len(st.Machines)), caption: l.t("sites.caption")})
 
 	const gutter = 60
 	colW := (W - 2*margin - gutter) / 2
 	var prompts, commits []lineItem
 	for _, m := range ms {
-		prompts = append(prompts, lineItem{m.Label, commaInt(m.Prompts), harnessesOf(m), float64(m.Prompts)})
-		commits = append(commits, lineItem{m.Label, commaInt(m.Commits), plural(m.Repos, "repo"), float64(m.Commits)})
+		prompts = append(prompts, lineItem{m.Label, commaInt(m.Prompts), harnessesOf(l, m), float64(m.Prompts)})
+		commits = append(commits, lineItem{m.Label, commaInt(m.Commits), l.n("sites.repos", m.Repos, commaInt(m.Repos)), float64(m.Commits)})
 	}
-	s.schedule(margin, top, colW, "Prompts", prompts)
-	s.schedule(margin+colW+gutter, top, colW, "Commits", commits)
+	s.schedule(margin, top, colW, l.t("sites.prompts"), prompts)
+	s.schedule(margin+colW+gutter, top, colW, l.t("sites.commits"), commits)
 
-	note := "Every sheet in this set adds the machines up."
+	note := l.t("sites.note")
 	if st.SharedCommits > 0 {
-		where, verb := "on more than one machine", "were"
+		key := "sites.shared_many"
 		if len(st.Machines) == 2 {
-			where = "on both machines"
+			key = "sites.shared_both"
 		}
-		if st.SharedCommits == 1 {
-			verb = "was"
-		}
-		note = fmt.Sprintf("Every sheet adds the machines up. %s %s %s; each counts once.", plural(st.SharedCommits, "commit"), verb, where)
+		note = l.n(key, st.SharedCommits, commaInt(st.SharedCommits))
 	}
 	s.wrap(margin, top+50+16+len(ms)*88+44, 24, "body", 400, note, (W-2*margin)*19/(24*10))
-	return s.close(st, o, "each machine's own builderwrapped scan")
+	return s.close(st, o, l.t("source.sites"))
 }
 
 // foldSites keeps the busiest machines as they are and adds up the rest.
-func foldSites(ms []scan.Machine) []scan.Machine {
+func foldSites(l *locale, ms []scan.Machine) []scan.Machine {
 	if len(ms) <= maxSites {
 		return ms
 	}
 	out := append([]scan.Machine(nil), ms[:maxSites-1]...)
-	rest := scan.Machine{Label: fmt.Sprintf("%d more", len(ms)-maxSites+1)}
+	rest := scan.Machine{Label: l.t("sites.more", len(ms)-maxSites+1)}
 	for _, m := range ms[maxSites-1:] {
 		rest.Prompts += m.Prompts
 		rest.Commits += m.Commits
@@ -57,9 +56,9 @@ func foldSites(ms []scan.Machine) []scan.Machine {
 	return append(out, rest)
 }
 
-func harnessesOf(m scan.Machine) string {
+func harnessesOf(l *locale, m scan.Machine) string {
 	if len(m.Harnesses) == 0 {
-		return "no harness logs"
+		return l.t("sites.no_harness")
 	}
 	return strings.Join(m.Harnesses, ", ")
 }
