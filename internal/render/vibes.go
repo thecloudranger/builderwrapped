@@ -23,7 +23,7 @@ func Vibes(st *scan.Stats, o Opts) string {
 	case 2, 3, 4, 5, 6:
 		caption = fmt.Sprintf("prompts across %d coding harnesses", len(hs))
 	}
-	top := s.hero(heroText{label: "The vibes", number: commaInt(st.Prompts), caption: caption, overprint: s.accent})
+	top := s.hero(heroText{label: storyLine(st, "vibes"), number: commaInt(st.Prompts), caption: caption, overprint: s.accent})
 
 	if len(hs) > 0 {
 		s.harnessMix(hs, top)
