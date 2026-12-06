@@ -28,23 +28,11 @@ log") opens it, and then only the part they named.
 
 ## Steps
 
-1. **Check it's installed:** `builderwrapped version`. If it's missing, ask before
-   installing, then offer the way that fits their system. Each one checks what it
-   downloads:
-   - macOS or Linux with Homebrew: `brew install --cask thecloudranger/tap/builderwrapped`
-     (the cask carries the release's SHA-256)
-   - With Go: `go install github.com/thecloudranger/builderwrapped@vX.Y.Z`, with the tag
-     of the latest release from https://github.com/thecloudranger/builderwrapped/releases
-     (Go checks the module against its checksum database)
-   - Windows, Termux, or Linux without Homebrew: the person downloads their archive and
-     `checksums.txt` from that releases page, compares the SHA-256 (`Get-FileHash` on
-     Windows, `sha256sum` elsewhere), and puts `builderwrapped` on their PATH. The
-     archives are named `builderwrapped_<version>_<os>_<arch>`: `windows_amd64.zip`,
-     `windows_arm64.zip`, `linux_arm64.tar.gz` (Termux), `linux_amd64.tar.gz`, and the
-     same for `darwin`
-
-   Don't pipe a script from the web into a shell or `iex` to install it. If the person
-   wants the site's one-line installer, they read and run it themselves.
+1. **Check it's installed:** run `command -v builderwrapped` (`Get-Command builderwrapped`
+   in PowerShell), then `builderwrapped version`. If it isn't installed, stop there: don't
+   install it yourself. Tell the person to install it from the Install section of the
+   README, https://github.com/thecloudranger/builderwrapped#install, and to ask you again
+   once `builderwrapped version` works.
 2. **Run it:** `builderwrapped --no-open --plain`. It takes from a few seconds to about a
    minute with many repos or large transcripts; let it finish. It writes to
    `~/builderwrapped/` (change with `--out`):

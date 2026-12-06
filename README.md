@@ -61,6 +61,19 @@ release's `checksums.txt`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 On Windows, harness starts aren't counted, because PowerShell history has no timestamps.
 Everything else (prompts, tokens, commits) is read as on macOS and Linux.
 
+## Security
+
+- **No network calls.** The build contains no networking code. In a clone,
+  `go list -deps . | grep -xE 'net|net/http|crypto/tls'` prints nothing.
+- **Counts, not text.** It reads timestamps, counts and sizes. The few things it tallies
+  (risky commands, "You're absolutely right", frustrated prompts) are matched in memory
+  and only the count is kept.
+- **Checked downloads.** Every release has a `checksums.txt`, which both install scripts
+  check. To check a download yourself: `shasum -a 256 -c checksums.txt --ignore-missing`.
+  `go install` is checked by Go's checksum database.
+- **The agent skill installs nothing.** It checks that `builderwrapped` is on your PATH
+  and otherwise points you to [Install](#install).
+
 ## Ask your agent
 
 builderwrapped comes with a skill for coding agents (Claude Code, Codex, OpenCode, Cursor and
@@ -88,6 +101,14 @@ then attach it to an [issue](https://github.com/thecloudranger/builderwrapped/is
 builderwrapped fails or crashes, it saves the log without being asked.
 
 Status: early. See [design/DESIGN.md](design/DESIGN.md) for the look, and [CONTRIBUTING.md](CONTRIBUTING.md) to fix or add something.
+
+## Updates
+
+- **2026-12-07:** The skills.sh audits dated Dec 5 rated the agent skill high risk for
+  install lines that piped a downloaded script into a shell. Those lines came out in
+  v0.1.2, and the skill now installs nothing (#15): it checks that builderwrapped is on
+  your PATH and otherwise points you to [Install](#install). [Security](#security) shows
+  how to check the rest.
 
 ## License
 
