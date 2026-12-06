@@ -1,15 +1,37 @@
-# builderwrapped
+<p align="center">
+  <a href="https://builderwrapped.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.png">
+      <img alt="builderwrapped" src=".github/assets/logo-light.png" width="560">
+    </picture>
+  </a>
+</p>
 
-[![builderwrapped.com](https://img.shields.io/badge/site-builderwrapped.com-FF5B14?labelColor=0C1838)](https://builderwrapped.com)
-[![CI](https://github.com/thecloudranger/builderwrapped/actions/workflows/ci.yml/badge.svg)](https://github.com/thecloudranger/builderwrapped/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/thecloudranger/builderwrapped?color=FF5B14&labelColor=0C1838)](https://github.com/thecloudranger/builderwrapped/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/thecloudranger/builderwrapped/total?color=FF5B14&labelColor=0C1838)](https://github.com/thecloudranger/builderwrapped/releases)
-[![Stars](https://img.shields.io/github/stars/thecloudranger/builderwrapped?style=flat&color=FF5B14&labelColor=0C1838)](https://github.com/thecloudranger/builderwrapped/stargazers)
-[![Local only](https://img.shields.io/badge/network_calls-none-2E7D5B?labelColor=0C1838)](#install)
-[![License: MIT](https://img.shields.io/badge/license-MIT-FF5B14?labelColor=0C1838)](LICENSE)
-[![skills.sh](https://skills.sh/b/thecloudranger/builderwrapped)](https://skills.sh/thecloudranger/builderwrapped)
+<h3 align="center">Your year as an AI builder, rebuilt from what's on your machine.</h3>
 
-Your year as an AI builder, rebuilt from what's on your machine: Claude Code, Codex, OpenCode, git and your shell.
+<p align="center">Claude Code, Codex, OpenCode, git and your shell. Nothing leaves your computer.</p>
+
+<p align="center">
+  <a href="https://builderwrapped.com"><b>builderwrapped.com</b></a> ·
+  <a href="#install">Install</a> ·
+  <a href="https://builderwrapped.com/demo/">See a demo year</a> ·
+  <a href="#ask-your-agent">Ask your agent</a> ·
+  <a href="https://github.com/thecloudranger/builderwrapped/issues">Issues</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/thecloudranger/builderwrapped/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/thecloudranger/builderwrapped?color=FF5B14&labelColor=0C1838"></a>
+  <a href="https://github.com/thecloudranger/builderwrapped/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/thecloudranger/builderwrapped/total?color=FF5B14&labelColor=0C1838"></a>
+  <a href="https://github.com/thecloudranger/builderwrapped/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/thecloudranger/builderwrapped/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="#install"><img alt="Network calls: none" src="https://img.shields.io/badge/network_calls-none-2E7D5B?labelColor=0C1838"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-FF5B14?labelColor=0C1838"></a>
+  <a href="https://github.com/thecloudranger/builderwrapped/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/thecloudranger/builderwrapped?style=flat&color=FF5B14&labelColor=0C1838"></a>
+  <a href="https://skills.sh/thecloudranger/builderwrapped"><img alt="skills.sh" src="https://skills.sh/b/thecloudranger/builderwrapped"></a>
+</p>
+
+<p align="center">
+  <a href="https://builderwrapped.com/demo/"><img alt="The cover sheet of a demo year: 7,385 prompts, 2,152 commits, a month-by-month chart" src="site/demo/sheets/0-cover.svg" width="900"></a>
+</p>
 
 Wrapped tools that read agent transcripts stop at 30 days, because Claude Code deletes transcripts after 30 days by default. builderwrapped also reads the prompt log, git history and shell history, so it can rebuild the months the transcripts no longer cover.
 
