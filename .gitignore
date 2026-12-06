@@ -8,3 +8,4 @@ dist/
 builderwrapped-*.html
 *.png
 !site/og.png
+tools/fonts/src/
