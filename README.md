@@ -72,8 +72,7 @@ Everything else (prompts, tokens, commits) is read as on macOS and Linux.
   check. To check a download yourself: `shasum -a 256 -c checksums.txt --ignore-missing`.
   `go install` is checked by Go's checksum database.
 - **The agent skill installs nothing.** It checks that `builderwrapped` is on your PATH
-  and otherwise points you to [Install](#install). The skills.sh audits dated Dec 5 quote
-  install lines that had already been removed in v0.1.2.
+  and otherwise points you to [Install](#install).
 
 ## Ask your agent
 
@@ -102,6 +101,14 @@ then attach it to an [issue](https://github.com/thecloudranger/builderwrapped/is
 builderwrapped fails or crashes, it saves the log without being asked.
 
 Status: early. See [design/DESIGN.md](design/DESIGN.md) for the look, and [CONTRIBUTING.md](CONTRIBUTING.md) to fix or add something.
+
+## Updates
+
+- **2026-12-07:** The skills.sh audits dated Dec 5 rated the agent skill high risk for
+  install lines that piped a downloaded script into a shell. Those lines came out in
+  v0.1.2, and the skill now installs nothing (#15): it checks that builderwrapped is on
+  your PATH and otherwise points you to [Install](#install). [Security](#security) shows
+  how to check the rest.
 
 ## License
 
