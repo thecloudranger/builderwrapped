@@ -1,5 +1,12 @@
 # builderwrapped
 
+[![builderwrapped.com](https://img.shields.io/badge/site-builderwrapped.com-FF5B14?labelColor=0C1838)](https://builderwrapped.com)
+[![CI](https://github.com/thecloudranger/builderwrapped/actions/workflows/ci.yml/badge.svg)](https://github.com/thecloudranger/builderwrapped/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/thecloudranger/builderwrapped?color=FF5B14&labelColor=0C1838)](https://github.com/thecloudranger/builderwrapped/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/thecloudranger/builderwrapped/total?color=FF5B14&labelColor=0C1838)](https://github.com/thecloudranger/builderwrapped/releases)
+[![Stars](https://img.shields.io/github/stars/thecloudranger/builderwrapped?style=flat&color=FF5B14&labelColor=0C1838)](https://github.com/thecloudranger/builderwrapped/stargazers)
+[![Local only](https://img.shields.io/badge/network_calls-none-2E7D5B?labelColor=0C1838)](#install)
+[![License: MIT](https://img.shields.io/badge/license-MIT-FF5B14?labelColor=0C1838)](LICENSE)
 [![skills.sh](https://skills.sh/b/thecloudranger/builderwrapped)](https://skills.sh/thecloudranger/builderwrapped)
 
 Your year as an AI builder, rebuilt from what's on your machine: Claude Code, Codex, OpenCode, git and your shell.
@@ -12,14 +19,14 @@ Wrapped tools that read agent transcripts stop at 30 days, because Claude Code d
 
 ```sh
 brew install --cask thecloudranger/tap/builderwrapped      # macOS and Linux
-curl -fsSL https://builderwrapped.pages.dev/install.sh | sh  # macOS, Linux, Termux
+curl -fsSL https://builderwrapped.com/install.sh | sh  # macOS, Linux, Termux
 go install github.com/thecloudranger/builderwrapped@latest # with Go
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-irm https://builderwrapped.pages.dev/install.ps1 | iex
+irm https://builderwrapped.com/install.ps1 | iex
 ```
 
 Then run `builderwrapped`. It reads your year, draws the story and opens it in your browser.

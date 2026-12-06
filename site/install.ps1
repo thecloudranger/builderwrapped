@@ -1,6 +1,6 @@
 # Install builderwrapped on Windows from its GitHub release.
 #
-#   irm https://builderwrapped.pages.dev/install.ps1 | iex
+#   irm https://builderwrapped.com/install.ps1 | iex
 #
 # It downloads the zip for your CPU, checks it against the release's checksums.txt,
 # puts builderwrapped.exe in %LOCALAPPDATA%\Programs\builderwrapped and adds that

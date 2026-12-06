@@ -122,11 +122,11 @@ func demoHeader(story string) string {
 	meta := `<meta property="og:type" content="website">` +
 		`<meta property="og:title" content="A demo builderwrapped year">` +
 		`<meta property="og:description" content="Six drawings of a made-up builder's year. Install builderwrapped to draw yours, on your own machine.">` +
-		`<meta property="og:url" content="https://builderwrapped.pages.dev/demo/">` +
-		`<meta property="og:image" content="https://builderwrapped.pages.dev/og.png">` +
+		`<meta property="og:url" content="https://builderwrapped.com/demo/">` +
+		`<meta property="og:image" content="https://builderwrapped.com/og.png">` +
 		`<meta property="og:image:width" content="1200"><meta property="og:image:height" content="675">` +
 		`<meta name="twitter:card" content="summary_large_image">` +
-		`<meta name="twitter:image" content="https://builderwrapped.pages.dev/og.png">`
+		`<meta name="twitter:image" content="https://builderwrapped.com/og.png">`
 	story = strings.Replace(story, "</title>", "</title>"+meta, 1)
 	// A back bar pinned to the top: the demo is a long page, and the way home must stay in view.
 	back := `<style>.demoback{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:16px;` +
