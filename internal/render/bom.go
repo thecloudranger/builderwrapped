@@ -2,6 +2,7 @@ package render
 
 import (
 	"fmt"
+	"html"
 
 	"github.com/thecloudranger/builderwrapped/internal/scan"
 )
@@ -16,23 +17,87 @@ func BillOfMaterials(st *scan.Stats, o Opts) string {
 	for _, l := range st.Labour {
 		hours += l.Hours
 	}
-	top := s.hero(heroText{label: "Bill of materials", number: short(int64(lines)),
+	top := s.hero(heroText{label: storyLine(st, "bom"), number: short(int64(lines)),
 		caption: fmt.Sprintf("lines added across %s commits, with %s hours of agent labour", commaInt(st.Commits), commaInt(int(hours+.5)))})
 
-	const gutter = 60
-	colW := (W - 2*margin - gutter) / 2
-	s.schedule(margin, top, colW, "Materials", []lineItem{
-		{"Code", short(int64(m.Code)), "lines", float64(m.Code)},
-		{"Docs", short(int64(m.Docs)), "lines", float64(m.Docs)},
-		{"Config and data", short(int64(m.Data)), "lines", float64(m.Data)},
-		{"Media", commaInt(m.Media), "images, video and fonts", -1},
-	})
-	var labour []lineItem
-	for _, l := range st.Labour {
-		labour = append(labour, lineItem{l.Mode, fmt.Sprintf("%.0f h", l.Hours), plural(l.Sessions, "session"), l.Hours})
+	materials := []bomRow{
+		{"Code", "", short(int64(m.Code)), "lines", float64(m.Code)},
+		{"Docs", "", short(int64(m.Docs)), "lines", float64(m.Docs)},
+		{"Config and data", "", short(int64(m.Data)), "lines", float64(m.Data)},
+		{"Media", "images, video and fonts", commaInt(m.Media), "files", -1},
 	}
-	s.schedule(margin+colW+gutter, top, colW, "Labour", labour)
+	var labour []bomRow
+	for _, l := range st.Labour {
+		labour = append(labour, bomRow{l.Mode, plural(l.Sessions, "session"), commaInt(int(l.Hours + .5)), "hours", l.Hours})
+	}
+	s.bomTable(top, materials, labour)
 	return s.close(st, o, "git history and agent session logs")
+}
+
+// bomRow is one line of the bill: what, a note, how much and in what unit. The
+// largest amount in each part of the bill is set in the accent.
+type bomRow struct {
+	item, note, qty, unit string
+	amount                float64
+}
+
+// bomTable draws the bill the way a drawing set does: a boxed grid with item numbers,
+// description, quantity and unit, materials first, then labour under a heavier rule.
+func (s *sheet) bomTable(top int, parts ...[]bomRow) {
+	const titleH, headH, rowH = 52, 40, 40
+	x0, x1 := margin, W-margin
+	cols := []int{x0, x0 + 78, x0 + 560, x0 + 740, x1} // item, description, qty, unit
+	s.text(x0, top+34, 34, "display", 700, "Bill of materials")
+	y := top + titleH
+	nrows := 0
+	for _, p := range parts {
+		nrows += len(p)
+	}
+	bottom := y + headH + nrows*rowH
+	s.rect(x0, y, x1-x0, bottom-y, "none", 3)
+	for _, c := range cols[1 : len(cols)-1] {
+		s.line(c, y, c, bottom, 1)
+	}
+	const pad = 14
+	for i, h := range []string{"Item", "Description", "Qty", "Unit"} {
+		x, anchor := cols[i]+pad, ""
+		if i == 2 {
+			x, anchor = cols[3]-pad, `text-anchor="end"`
+		}
+		s.text(x, y+27, 20, "body", 600, h, anchor, `opacity=".75"`)
+	}
+	y += headH
+	s.line(x0, y, x1, y, 3)
+	n := 0
+	for pi, p := range parts {
+		if pi > 0 && len(p) > 0 {
+			s.line(x0, y, x1, y, 3)
+		}
+		most := 0.0
+		for _, r := range p {
+			most = max(most, r.amount)
+		}
+		for ri, r := range p {
+			n++
+			if ri > 0 {
+				s.line(x0, y, x1, y, 1)
+			}
+			base := y + rowH/2 + 9
+			qty := `text-anchor="end"`
+			if r.amount > 0 && r.amount == most {
+				qty += ` fill="` + s.accent + `"`
+			}
+			s.text(cols[0]+pad, base, 24, "display", 700, fmt.Sprint(n))
+			s.f(`<text x="%d" y="%d" class="body" font-size="23" font-weight="600">%s`, cols[1]+pad, base, html.EscapeString(r.item))
+			if r.note != "" {
+				s.f(`<tspan dx="12" font-weight="400" font-size="19" opacity=".7">%s</tspan>`, html.EscapeString(r.note))
+			}
+			s.WriteString(`</text>`)
+			s.text(cols[3]-pad, base+2, 30, "display", 700, r.qty, qty)
+			s.text(cols[3]+pad, base, 21, "body", 400, r.unit)
+			y += rowH
+		}
+	}
 }
 
 // lineItem is one row of a schedule. A negative amount draws no bar: it is counted

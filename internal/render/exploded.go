@@ -12,7 +12,7 @@ import (
 func Exploded(st *scan.Stats, o Opts) string {
 	s := newSheet("exploded", o)
 	w := st.Exploded
-	h := heroText{label: "What exploded", color: s.accent}
+	h := heroText{label: storyLine(st, "exploded"), color: s.accent}
 	if w.DiskTotal > 0 {
 		h.number, h.unit = gigabytes(w.DiskFree), "GB"
 		h.caption = fmt.Sprintf("left on a %s GB disk on wrap day", gigabytes(w.DiskTotal))
@@ -25,15 +25,17 @@ func Exploded(st *scan.Stats, o Opts) string {
 	top := s.hero(h)
 	s.hazardTape(top - 20)
 
-	below := s.factGrid(top+160, 3, []fact{
-		{fmt.Sprint(st.ReposStarted - st.ReposAlive), "of " + plural(st.ReposStarted, "new repo") + " quiet for 30 days"},
-		{fmt.Sprint(w.RiskyCommands), "rm -rf, reset --hard and force pushes"},
-		{fmt.Sprint(w.UsageLimits), "usage limits hit"},
-		{fmt.Sprint(w.Vented), "prompts where you vented"},
-		{fmt.Sprint(afterMidnight(st)), "prompts typed after midnight"},
-		{fmt.Sprint(w.NodeModules), "repos still carrying node_modules"},
+	s.factGrid(top+140, 3, []fact{
+		{commaInt(st.ReposStarted - st.ReposAlive), "of " + plural(st.ReposStarted, "new repo") + " quiet for 30 days"},
+		{commaInt(w.RiskyCommands), "rm -rf, reset --hard and force pushes"},
+		{commaInt(w.UsageLimits), "usage limits hit"},
+		{commaInt(w.Vented), "prompts where you vented"},
+		{commaInt(afterMidnight(st)), "prompts typed after midnight"},
+		{commaInt(w.NodeModules), "repos still carrying node_modules"},
 	})
-	s.verdict(st, below+34)
+	// The verdict sits a fixed distance above the title strip, so a two-line caption
+	// or two-line labels can never push the trade names into the strip.
+	s.verdict(st, H-frame-stripH-62)
 	return s.close(st, o, "shell history, git, agent logs and the disk")
 }
 
@@ -71,7 +73,7 @@ func (s *sheet) hazardTape(y int) {
 // factGrid writes figures cols to a row, each with a label of up to two lines, and
 // returns the y below the last row.
 func (s *sheet) factGrid(top, cols int, fs []fact) (bottom int) {
-	const size, labelSize, rowH = 80, 22, 150
+	const size, labelSize, rowH = 72, 22, 130
 	colW := (W - 2*margin) / cols
 	for i, f := range fs {
 		x, y := margin+(i%cols)*colW, top+(i/cols)*rowH
@@ -92,7 +94,7 @@ type trade struct {
 var trades = []trade{
 	{"Demolition crew", "40 or more rm -rf, reset --hard or force pushes",
 		func(st *scan.Stats) bool { return st.Exploded.RiskyCommands >= 40 },
-		func(st *scan.Stats) string { return fmt.Sprintf("for %d teardowns", st.Exploded.RiskyCommands) }},
+		func(st *scan.Stats) string { return "for " + commaInt(st.Exploded.RiskyCommands) + " teardowns" }},
 	{"Scaffolder", "20 or more new repos, most of them quiet for a month",
 		func(st *scan.Stats) bool {
 			return st.ReposStarted >= 20 && (st.ReposStarted-st.ReposAlive)*10 >= st.ReposStarted*6

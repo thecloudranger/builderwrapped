@@ -15,7 +15,7 @@ const maxSites = 4
 func Sites(st *scan.Stats, o Opts) string {
 	s := newSheet("sites", o)
 	ms := foldSites(st.Machines)
-	top := s.hero(heroText{label: "The sites", number: fmt.Sprint(len(st.Machines)), caption: "machines, one builder"})
+	top := s.hero(heroText{label: storyLine(st, "sites"), number: fmt.Sprint(len(st.Machines)), caption: "machines, one builder"})
 
 	const gutter = 60
 	colW := (W - 2*margin - gutter) / 2
@@ -29,7 +29,14 @@ func Sites(st *scan.Stats, o Opts) string {
 
 	note := "Every sheet in this set adds the machines up."
 	if st.SharedCommits > 0 {
-		note = fmt.Sprintf("Every sheet adds the machines up; %s found on more than one count once.", plural(st.SharedCommits, "commit"))
+		where, verb := "on more than one machine", "were"
+		if len(st.Machines) == 2 {
+			where = "on both machines"
+		}
+		if st.SharedCommits == 1 {
+			verb = "was"
+		}
+		note = fmt.Sprintf("Every sheet adds the machines up. %s %s %s; each counts once.", plural(st.SharedCommits, "commit"), verb, where)
 	}
 	s.wrap(margin, top+50+16+len(ms)*88+44, 24, "body", 400, note, (W-2*margin)*19/(24*10))
 	return s.close(st, o, "each machine's own builderwrapped scan")

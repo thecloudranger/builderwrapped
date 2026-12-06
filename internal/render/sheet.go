@@ -52,7 +52,7 @@ var stocks = map[string]paper{
 }
 
 // mixedStock is the default set: each sheet on the stock that suits it.
-var mixedStock = map[string]string{"cover": "cyanotype", "vibes": "riso", "diary": "whiteprint", "plumbing": "cyanotype", "bom": "whiteprint", "sites": "riso", "exploded": "night"}
+var mixedStock = map[string]string{"cover": "cyanotype", "vibes": "riso", "crew": "cyanotype", "diary": "whiteprint", "shifts": "night", "plumbing": "cyanotype", "bom": "whiteprint", "sites": "riso", "exploded": "night"}
 
 // Stocks lists the paper choices, the default first.
 func Stocks() []string { return []string{"mixed", "cyanotype", "whiteprint", "riso", "night"} }

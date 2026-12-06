@@ -88,11 +88,18 @@ func year() *scan.Stats {
 	st.Harnesses = []scan.HarnessUse{
 		{Name: "Claude Code", Prompts: 4410, Tokens: 141_000_000, Models: []scan.ModelUse{
 			{Harness: "Claude Code", Model: "claude-opus-5-5", Tokens: 118_000_000},
-			{Harness: "Claude Code", Model: "claude-sonnet-5-5", Tokens: 23_000_000}}},
-		{Name: "Codex", Prompts: 361, Tokens: 19_500_000, Models: []scan.ModelUse{{Harness: "Codex", Model: "gpt-5.6-sol", Tokens: 19_500_000}}},
-		{Name: "OpenCode", Prompts: 184, Tokens: 8_200_000, Models: []scan.ModelUse{{Harness: "OpenCode", Model: "deepseek-v4.1-flash", Tokens: 8_200_000}}},
+			{Harness: "Claude Code", Model: "claude-sonnet-5-5", Tokens: 14_000_000},
+			{Harness: "Claude Code", Model: "claude-haiku-5-5", Tokens: 6_000_000},
+			{Harness: "Claude Code", Model: "claude-fable-5-2", Tokens: 3_000_000}}},
+		{Name: "Codex", Prompts: 361, Tokens: 19_500_000, Models: []scan.ModelUse{
+			{Harness: "Codex", Model: "gpt-5.6-sol", Tokens: 16_000_000},
+			{Harness: "Codex", Model: "gpt-5.6-mini", Tokens: 3_500_000}}},
+		{Name: "OpenCode", Prompts: 184, Tokens: 8_200_000, Models: []scan.ModelUse{
+			{Harness: "OpenCode", Model: "deepseek-v4.1-flash", Tokens: 5_000_000},
+			{Harness: "OpenCode", Model: "glm-5", Tokens: 2_100_000},
+			{Harness: "OpenCode", Model: "kimi-k3", Tokens: 1_100_000}}},
 	}
-	st.Tokens, st.Models = 168_700_000, 4
+	st.Tokens, st.Models = 168_700_000, 9
 	st.Launches = map[string]int{"Claude Code": 549, "Codex": 122, "OpenCode": 31}
 	st.Materials = scan.Materials{Code: 214_600, Docs: 61_300, Data: 38_900, Media: 412}
 	st.Labour = []scan.Labour{{Mode: "Building", Sessions: 212, Hours: 401.5}, {Mode: "Research", Sessions: 38, Hours: 44.2},

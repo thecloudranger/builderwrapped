@@ -18,13 +18,15 @@ type page struct {
 	ready     func(*scan.Stats) bool
 }
 
-// pages is the story in reading order. A sheet's number ("2 of 5") is its place
+// pages is the story in reading order. A sheet's number ("2 of 8") is its place
 // among the sheets the year has data for.
 // It is a function, not a variable, because each sheet asks it for its own number.
 func pages() []page {
 	return []page{
 		{"vibes", "The vibes", Vibes, func(st *scan.Stats) bool { return st.Prompts > 0 }},
+		{"crew", "The crew", Crew, crewReady},
 		{"diary", "Site diary", Diary, func(st *scan.Stats) bool { return st.ActiveDays > 0 }},
+		{"shifts", "Shift log", Shifts, shiftsReady},
 		{"plumbing", "The plumbing", Plumbing, func(st *scan.Stats) bool { return st.Commits > 0 }},
 		{"bom", "Bill of materials", BillOfMaterials, func(st *scan.Stats) bool {
 			m := st.Materials
@@ -33,6 +35,31 @@ func pages() []page {
 		{"sites", "The sites", Sites, func(st *scan.Stats) bool { return len(st.Machines) > 1 }},
 		{"exploded", "What exploded", Exploded, func(*scan.Stats) bool { return true }},
 	}
+}
+
+// storyLine is the line at the top of a sheet. Read in order, the lines tell the year
+// as one story, so each follows from the one before whichever sheets are skipped.
+func storyLine(st *scan.Stats, id string) string {
+	switch id {
+	case "vibes":
+		return "It started with a prompt."
+	case "crew":
+		return "Then the crew showed up."
+	case "diary":
+		return "It turned into a habit."
+	case "shifts":
+		load, _ := weekdayLoad(st)
+		return "Busiest on " + weekdayNames[busiestWeekday(load)] + "s."
+	case "plumbing":
+		return "The prompts became commits."
+	case "bom":
+		return "The commits added up."
+	case "sites":
+		return "On more than one machine."
+	case "exploded":
+		return "Not everything survived."
+	}
+	return ""
 }
 
 // Sheets draws every sheet the year has data for, in story order.

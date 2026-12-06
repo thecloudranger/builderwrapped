@@ -3,6 +3,7 @@ package render
 import (
 	"encoding/xml"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -76,7 +77,7 @@ func TestGolden(t *testing.T) {
 
 func TestVibesNamesTopModelPerHarness(t *testing.T) {
 	svg := Vibes(fixture(), Opts{})
-	for _, want := range []string{"7,385", "prompts across 3 coding harnesses", "Opus 5.5", "DeepSeek V4.1", "GPT-5.6 Sol", "219M", "13", "51 days", "×25", "1 of 5", "OpenCode, Codex"} {
+	for _, want := range []string{"7,385", "prompts across 3 coding harnesses", "Opus 5.5", "DeepSeek V4.1", "GPT-5.6 Sol", "219M", "13", "51 days", "×25", "1 of 6", "OpenCode, Codex"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("vibes sheet missing %q", want)
 		}
@@ -85,7 +86,7 @@ func TestVibesNamesTopModelPerHarness(t *testing.T) {
 
 func TestDiaryLightsTheStreak(t *testing.T) {
 	svg := Diary(fixture(), Opts{})
-	for _, want := range []string{">181</tspan> days this year.", "51 days in a row", "from Sep 26 to Nov 15", "2 of 5",
+	for _, want := range []string{">181</tspan> days this year.", "51 days in a row", "from Sep 26 to Nov 15", "3 of 6",
 		`class="cell s" style="--n:268;--k:0"`, // Sep 26 is day 268 and the streak's first
 		`fill-opacity="0.75"><title>Apr 8: 40`} {
 		if !strings.Contains(svg, want) {
@@ -99,7 +100,7 @@ func TestDiaryLightsTheStreak(t *testing.T) {
 
 func TestExplodedReportsWreckage(t *testing.T) {
 	svg := Exploded(fixture(), Opts{})
-	for _, want := range []string{">6.9<tspan", ">GB</tspan>", "left on a 494 GB disk on wrap day", ">59<", "of 82 new repos", ">464<", "Demolition crew", "Scaffolder", "123", "5 of 5"} {
+	for _, want := range []string{">6.9<tspan", ">GB</tspan>", "left on a 494 GB disk on wrap day", ">59<", "of 82 new repos", ">464<", "Demolition crew", "Scaffolder", "123", "6 of 6"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("exploded sheet missing %q", want)
 		}
@@ -136,7 +137,7 @@ func TestModelName(t *testing.T) {
 
 func TestPlumbingIsValidAndHonest(t *testing.T) {
 	svg := Plumbing(fixture(), Opts{Handle: "@tester"})
-	for _, want := range []string{"2,152", "commits since April, across 82 new repos", "@tester", "3 of 5"} {
+	for _, want := range []string{"2,152", "commits since April, across 82 new repos", "@tester", "4 of 6"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("missing %q", want)
 		}
@@ -201,7 +202,7 @@ func TestReceiptExplainsTradesAndCounts(t *testing.T) {
 
 func TestCoverIsSheetZero(t *testing.T) {
 	svg := Cover(fixture(), Opts{})
-	for _, want := range []string{`viewBox="0 0 1200 675"`, "0 of 5", "builderwrapped.com", ">builderwrapped<", ">2026<",
+	for _, want := range []string{`viewBox="0 0 1200 675"`, "0 of 6", "builderwrapped.com", ">builderwrapped<", ">2026<",
 		">7,385<", ">prompts<", ">2,152<", ">commits<", ">82<", ">new repos<", ">6.9 GB<", ">disk left<", ">rebuilt month<"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("cover missing %q", want)
@@ -214,7 +215,7 @@ func TestCoverIsSheetZero(t *testing.T) {
 
 func TestBillOfMaterialsListsMaterialsAndLabour(t *testing.T) {
 	svg := BillOfMaterials(fixture(), Opts{})
-	for _, want := range []string{">1.4M<", "hours of agent labour", "407", ">703K<", ">1,467<", ">239 h<", "39 sessions", "Planning", "4 of 5"} {
+	for _, want := range []string{">1.4M<", "hours of agent labour", "407", ">703K<", ">1,467<", ">239<", ">hours<", "39 sessions", "Planning", "5 of 6"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("bill of materials missing %q", want)
 		}
@@ -232,13 +233,13 @@ func TestSitesAppearsOnlyForSeveralMachines(t *testing.T) {
 	}
 	st.SharedCommits = 40
 	svg := Sites(st, Opts{})
-	for _, want := range []string{">2<", "machines, one builder", "Android (Termux)", ">7,000<", ">152<", "6 repos", "40 commits", "5 of 6"} {
+	for _, want := range []string{">2<", "machines, one builder", "Android (Termux)", ">7,000<", ">152<", "6 repos", "40 commits", "6 of 7"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("sites sheet missing %q", want)
 		}
 	}
-	if !strings.Contains(Exploded(st, Opts{}), "6 of 6") {
-		t.Error("what exploded should be the last of six with a sites sheet")
+	if !strings.Contains(Exploded(st, Opts{}), "7 of 7") {
+		t.Error("what exploded should be the last of seven with a sites sheet")
 	}
 }
 
@@ -256,5 +257,52 @@ func TestVibesSaysNotMeasuredInsteadOfZero(t *testing.T) {
 	}
 	if strings.Contains(svg, "×0") {
 		t.Error("vibes shows ×0 for a count it couldn't measure")
+	}
+}
+
+func TestNewSheets(t *testing.T) {
+	st := fixture()
+	if shiftsReady(st) {
+		t.Error("shift log needs 14 active days of dates; the fixture has 6")
+	}
+	load, total := weekdayLoad(st)
+	if total != 262 || busiestWeekday(load) != 5 { // 2026-10-10 (200) is a Saturday
+		t.Errorf("weekday load %v total %d", load, total)
+	}
+	if got := storyLine(st, "shifts"); got != "Busiest on Saturdays." {
+		t.Errorf("story line %q", got)
+	}
+	for d := 1; d <= 14; d++ {
+		st.Days[fmt.Sprintf("2026-01-%02d", d)] = 0
+	}
+	if !shiftsReady(st) {
+		t.Error("shift log should be ready with 20 dates")
+	}
+	if !crewReady(st) || crew(st)[0].Model != "claude-opus-5-5" {
+		t.Errorf("crew %+v", crew(st))
+	}
+	st.Harnesses = st.Harnesses[:2]
+	if crewReady(st) {
+		t.Error("crew needs three models")
+	}
+}
+
+func TestSitesNote(t *testing.T) {
+	st := fixture()
+	st.Machines = []scan.Machine{{Label: "a"}, {Label: "b"}}
+	st.SharedCommits = 1
+	if got := Sites(st, Opts{}); !strings.Contains(got, "1 commit was on both") || !strings.Contains(got, "counts once.") {
+		t.Error("two-machine note wrong")
+	}
+}
+
+func TestBillOfMaterialsTable(t *testing.T) {
+	st := fixture()
+	st.Labour[0].Hours = 3052
+	got := BillOfMaterials(st, Opts{})
+	for _, want := range []string{"Bill of materials", ">Item<", ">Qty<", ">3,052<", ">hours<"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("bill missing %q", want)
+		}
 	}
 }

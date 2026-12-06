@@ -18,7 +18,7 @@ func Plumbing(st *scan.Stats, o Opts) string {
 	if first := firstNonZero(column(cal, func(m scan.Month) int { return m.Commits })); first >= 0 {
 		caption = fmt.Sprintf("commits since %s, across %d new repos", monthName(first), st.ReposStarted)
 	}
-	top := s.hero(heroText{label: "The plumbing", number: commaInt(st.Commits), caption: caption})
+	top := s.hero(heroText{label: storyLine(st, "plumbing"), number: commaInt(st.Commits), caption: caption})
 
 	s.monthChart(cal, margin, W-margin, top+20, 1030, 30)
 

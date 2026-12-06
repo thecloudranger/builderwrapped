@@ -12,7 +12,7 @@ import (
 // the longest streak lit in hi-vis and called out underneath.
 func Diary(st *scan.Stats, o Opts) string {
 	s := newSheet("diary", o)
-	s.text(margin, 160, 45, "display", 700, "Site diary")
+	s.text(margin, 160, 45, "display", 700, storyLine(st, "diary"))
 	if st.ActiveDays > 0 {
 		s.text(margin, 275, 100, "display", 700, "You built on")
 		s.f(`<text x="%d" y="%d" class="display" font-size="100" font-weight="700"><tspan font-size="128" font-weight="900">%d</tspan> days this year.</text>`,
