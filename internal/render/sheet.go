@@ -221,9 +221,15 @@ func (s *sheet) facts(fs ...fact) {
 	const top = H - frame - stripH - 190
 	s.line(margin, top, W-margin, top, 2)
 	colW := (W - 2*margin) / len(fs)
+	// One size for the row, the largest at which every figure fits, so the figures
+	// read as a set instead of shrinking one by one.
+	size := 74
+	for _, f := range fs {
+		size = min(size, fitSize(f.value, colW-16, 74))
+	}
 	for i, f := range fs {
 		x := margin + i*colW
-		s.text(x, top+95, fitSize(f.value, colW-16, 74), "display", 900, f.value)
+		s.text(x, top+95, size, "display", 900, f.value)
 		s.text(x, top+132, 24, "body", 400, f.label)
 	}
 }
