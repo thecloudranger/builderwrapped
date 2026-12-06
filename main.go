@@ -141,7 +141,10 @@ func wrapCmd(args []string) {
 	handle := fs.String("handle", "", "name on the title strip (default: your GitHub user from git config)")
 	plain := fs.Bool("plain", false, "plain text output, no colors or animation")
 	stock := fs.String("stock", "mixed", "paper for the sheets: "+strings.Join(render.Stocks(), ", "))
-	lang := fs.String("lang", "en", "language on the cards: "+strings.Join(render.Langs(), ", ")+". English is the default; check the layout of any other")
+	// Languages are built and tested but held back until after launch: the flag
+	// comes back in one line. Until then the cards are English.
+	lang := new(string)
+	*lang = "en"
 	machine := fs.String("machine", "", `name for this computer in a merged year (default: "Mac", "Linux", "Android (Termux)"...)`)
 	var adds files
 	fs.Var(&adds, "add", "another machine's builderwrapped-<year>.json to add to this year (repeat for more)")
