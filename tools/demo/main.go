@@ -26,6 +26,9 @@ func main() {
 	}
 	st := year()
 	o := render.Opts{Handle: "@a.builder", Stock: "mixed"}
+	if len(os.Args) > 2 { // go run ./tools/demo <out> <lang>: a preview of the demo year in another language
+		o.Lang = os.Args[2]
+	}
 	must(os.MkdirAll(filepath.Join(out, "sheets"), 0o755))
 	must(os.WriteFile(filepath.Join(out, "index.html"), []byte(demoHeader(render.Story(st, o))), 0o644))
 	for name, svg := range render.Files(st, o) {

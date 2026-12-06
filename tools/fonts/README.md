@@ -14,14 +14,19 @@ python3 -m venv .venv && .venv/bin/pip install fonttools brotli
 .venv/bin/python tools/fonts/make.py <folder with the two .ttf files> internal/render/fonts
 ```
 
-## Script fonts (languages branch)
+## Script fonts for other languages
 
-For Arabic, Japanese, Chinese, Korean and Cyrillic, the full OFL fonts live in `tools/fonts/src/` (gitignored, not committed). Only subsets holding the glyphs a locale file uses, plus digits, get committed next to their licenses:
+Locales other than English add the fonts their script needs, after the house fonts in each font stack, so Latin text and numbers stay in Big Shoulders and Instrument Sans:
 
-| Script | Display | Body |
+| Locale | Display (labels, headlines) | Body |
 |---|---|---|
-| Arabic | Reem Kufi (`ofl/reemkufi`) | Noto Kufi Arabic (`ofl/notokufiarabic`) |
-| Japanese | Dela Gothic One (`ofl/delagothicone`) | Noto Sans JP (`ofl/notosansjp`) |
-| Chinese | Noto Sans SC, Black (`ofl/notosanssc`) | Noto Sans SC |
-| Korean | Black Han Sans (`ofl/blackhansans`) | Noto Sans KR (`ofl/notosanskr`) |
-| Cyrillic | Oswald (`ofl/oswald`) | Noto Sans (`ofl/notosans`) |
+| ja | Noto Sans JP 800 | Noto Sans JP 400, 600 |
+| zh | Noto Sans SC 800 | Noto Sans SC 400, 600 |
+| ko | Noto Sans KR 800 | Noto Sans KR 400, 600 |
+| ar | Reem Kufi 700 | Noto Kufi Arabic 400, 600 |
+
+All OFL, from google/fonts; licenses are next to the subsets. The full fonts go in `tools/fonts/src/` (gitignored). After editing a locale file, rebuild its subsets so new characters are covered:
+
+```sh
+.venv/bin/python tools/fonts/locales.py tools/fonts/src internal/render/fonts
+```

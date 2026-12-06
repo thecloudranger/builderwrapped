@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"strings"
+	"unicode"
 
 	"github.com/thecloudranger/builderwrapped/internal/scan"
 )
@@ -16,6 +17,7 @@ type Opts struct {
 	// EmbedFonts inlines the fonts into each SVG, for sheets used on their own
 	// (README, wall). The story inlines them once in its <head> instead.
 	EmbedFonts bool
+	Lang       string // locale code, one of Langs(); "" is English
 }
 
 // Sheet geometry, in SVG user units (1 unit = 1 px at 1080×1350).
@@ -79,6 +81,7 @@ func (p paper) on(tone string) string {
 type sheet struct {
 	strings.Builder
 	paper
+	loc  *locale
 	id   string
 	w, h int
 }
@@ -92,16 +95,19 @@ func newSheet(id string, o Opts) *sheet { return newSheetSized(id, o, W, H) }
 // --t and --play:paused on the root shows the sheet t seconds in: export draws frames so.
 func newSheetSized(id string, o Opts, w, h int) *sheet {
 	p := o.paper(id)
-	s := &sheet{paper: p, id: id, w: w, h: h}
+	s := &sheet{paper: p, loc: o.locale(), id: id, w: w, h: h}
 	s.f(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" class="sheet sheet-%s" role="img" aria-label="builderwrapped: %s">`, w, h, w, h, id, id)
 	s.WriteString("<style>\n")
 	if o.EmbedFonts {
-		s.WriteString(FontFaceCSS())
+		s.WriteString(FontFaceCSS(o.Lang))
 	}
-	s.WriteString(`.display{font-family:"Big Shoulders Display","Arial Narrow","Roboto Condensed",sans-serif;letter-spacing:-.02em}
-.hero{letter-spacing:-.03em}
-.body{font-family:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
-.line{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.6s cubic-bezier(.6,0,.2,1) calc(var(--d,.2s) - var(--t,0s)) forwards}
+	s.f(".display{font-family:%s;letter-spacing:-.02em}\n.hero{letter-spacing:-.03em}\n.body{font-family:%s}\n",
+		familyCSS(`"Big Shoulders Display"`, s.loc.Display, `"Arial Narrow","Roboto Condensed",sans-serif`),
+		familyCSS(`"Instrument Sans"`, s.loc.Body, `system-ui,-apple-system,"Segoe UI",sans-serif`))
+	if s.loc.rtl() { // letter-spacing pulls joined Arabic letters apart
+		s.WriteString(".display,.hero{letter-spacing:0}\n")
+	}
+	s.WriteString(`.line{stroke-dasharray:var(--len);stroke-dashoffset:var(--len);animation:draw 1.6s cubic-bezier(.6,0,.2,1) calc(var(--d,.2s) - var(--t,0s)) forwards}
 .grow{transform-box:fill-box;transform-origin:left;transform:scaleX(0);animation:grow 1.1s cubic-bezier(.6,0,.2,1) calc(.2s + var(--i,0)*.12s - var(--t,0s)) forwards}
 .cell{transform-box:fill-box;transform-origin:center;animation:cell .28s ease-out calc(var(--n)*4ms - var(--t,0s)) both}
 .cell.s{animation:cell .28s ease-out calc(var(--n)*4ms - var(--t,0s)) both,lit .35s ease-out calc(1.55s + var(--k)*12ms - var(--t,0s)) both}
@@ -134,16 +140,41 @@ func newSheetSized(id string, o Opts, w, h int) *sheet {
 func (s *sheet) f(format string, a ...any) { fmt.Fprintf(s, format, a...) }
 
 // text writes one line. font is a class list: "display", "display hero" or "body".
+//
+// Right-to-left text keeps its place in the layout: it gets direction="rtl" so its
+// words come out in reading order, and its anchor is swapped so it still grows away
+// from x the way the layout expects (start in RTL is the right-hand end).
 func (s *sheet) text(x, y, size int, font string, weight int, str string, attrs ...string) {
 	s.f(`<text x="%d" y="%d" class="%s" font-size="%d" font-weight="%d" %s>%s</text>`,
-		x, y, font, size, weight, strings.Join(attrs, " "), html.EscapeString(str))
+		x, y, font, size, weight, strings.Join(s.bidi(str, attrs), " "), html.EscapeString(str))
+}
+
+// bidi adds direction and swaps the anchor for text with right-to-left letters.
+func (s *sheet) bidi(str string, attrs []string) []string {
+	if !hasRTL(str) {
+		return attrs
+	}
+	out, anchored := []string{`direction="rtl"`}, false
+	for _, a := range attrs {
+		switch a {
+		case `text-anchor="end"`:
+			a, anchored = `text-anchor="start"`, true
+		case `text-anchor="middle"`:
+			anchored = true
+		}
+		out = append(out, a)
+	}
+	if !anchored {
+		out = append(out, `text-anchor="end"`)
+	}
+	return out
 }
 
 // wrap writes str over as many lines as it needs, at most perLine characters each,
 // and returns the y below the last line.
-func (s *sheet) wrap(x, y, size int, font string, weight int, str string, perLine int) int {
+func (s *sheet) wrap(x, y, size int, font string, weight int, str string, perLine int, attrs ...string) int {
 	for _, line := range wrapWords(str, perLine) {
-		s.text(x, y, size, font, weight, line)
+		s.text(x, y, size, font, weight, line, attrs...)
 		y += size * 6 / 5
 	}
 	return y
@@ -187,14 +218,19 @@ func (s *sheet) hero(h heroText) (contentTop int) {
 	const labelY, numberSize, captionSize = 160, 335, 39
 	numberY := labelY + numberSize*9/10              // cap height of Big Shoulders is ~0.8em
 	captionY := numberY + numberSize/5 + captionSize // clear the comma's descender
-	s.text(margin, labelY, 45, "display", 700, h.label)
-	number := func(x, y int, attrs string) {
+	// Right-to-left locales set the top of the sheet from the right edge.
+	x, dir, anchor := margin, 1, ""
+	if s.loc.rtl() {
+		x, dir, anchor = W-margin, -1, `text-anchor="end"`
+	}
+	s.text(x, labelY, fitBold(h.label, W-2*margin, 45), "display", 700, h.label, anchor)
+	number := func(nx, y int, attrs string) {
 		unit := ""
 		if h.unit != "" {
 			unit = fmt.Sprintf(`<tspan font-size="%d" dx="12">%s</tspan>`, numberSize*2/5, html.EscapeString(h.unit))
 		}
-		s.f(`<text x="%d" y="%d" class="display hero" font-size="%d" font-weight="900" %s>%s%s</text>`,
-			x, y, numberSize, attrs, html.EscapeString(h.number), unit)
+		s.f(`<text x="%d" y="%d" class="display hero" font-size="%d" font-weight="900" %s %s>%s%s</text>`,
+			nx, y, numberSize, anchor, attrs, html.EscapeString(h.number), unit)
 	}
 	switch {
 	case h.overprint != "":
@@ -202,14 +238,14 @@ func (s *sheet) hero(h heroText) (contentTop int) {
 		if s.dark {
 			blend = "screen"
 		}
-		number(margin+5, numberY+9, `fill="`+h.overprint+`"`)
-		number(margin-6, numberY, `style="mix-blend-mode:`+blend+`"`)
+		number(x+5*dir, numberY+9, `fill="`+h.overprint+`"`)
+		number(x-6*dir, numberY, `style="mix-blend-mode:`+blend+`"`)
 	case h.color != "":
-		number(margin-6, numberY, `fill="`+h.color+`"`)
+		number(x-6*dir, numberY, `fill="`+h.color+`"`)
 	default:
-		number(margin-6, numberY, "")
+		number(x-6*dir, numberY, "")
 	}
-	below := s.wrap(margin, captionY, captionSize, "body", 400, h.caption, 44)
+	below := s.wrap(x, captionY, captionSize, "body", 400, h.caption, 44, anchor)
 	return below + 40
 }
 
@@ -230,7 +266,12 @@ func (s *sheet) facts(fs ...fact) {
 	for i, f := range fs {
 		x := margin + i*colW
 		s.text(x, top+95, size, "display", 900, f.value)
-		s.text(x, top+132, 24, "body", 400, f.label)
+		// Labels get two lines; a longer one is set smaller until it fits in two.
+		size := 24
+		for size > 16 && len(wrapWords(f.label, (colW-12)*19/(size*10))) > 2 {
+			size -= 2
+		}
+		s.wrap(x, top+132, size, "body", 400, f.label, (colW-12)*19/(size*10))
 	}
 }
 
@@ -255,68 +296,123 @@ func (s *sheet) close(st *scan.Stats, o Opts, source string) string {
 	}
 	const pad = 18
 	mid := y0 + stripH/2
+	l := s.loc
 	handle := o.Handle
 	if handle == "" {
-		handle = "builder"
+		handle = l.t("strip.handle")
 	}
 	s.text(cols[0]+pad, mid+4, 38, "display", 700, handle)
 	s.lockup(cols[0]+pad, mid+32, 22, st.Year)
-	harnesses := harnessList(st)
-	if len(harnesses) > 24 && s.w > W { // the wide card has room for one line only
-		harnesses = fmt.Sprintf("%d harnesses", len(st.Harnesses))
+	harnesses := harnessList(l, st)
+	if ems(harnesses, .53) > 24*.53 && s.w > W { // the wide card has room for one line only
+		harnesses = l.t("strip.n_harnesses", len(st.Harnesses))
 	}
 	for i, col := range []struct{ key, value string }{
-		{"Harnesses", harnesses},
-		{"Source", source},
-		{"Sheet", sheetLabel(st, s.id)},
-		{"Scale", "1 : 1 yr"},
+		{l.t("strip.harnesses"), harnesses},
+		{l.t("strip.source"), source},
+		{l.t("strip.sheet"), sheetLabel(l, st, s.id)},
+		{l.t("strip.scale"), l.t("strip.scale_value")},
 	} {
 		c := cols[i+1] + pad
 		s.text(c, mid-22, 17, "body", 400, col.key, `opacity=".75"`)
 		if i < 2 {
 			colW := cols[i+2] - cols[i+1] - 2*pad
-			s.wrap(c, mid+8, 21, "body", 400, col.value, colW*19/(21*10)) // Instrument Sans: ~0.53em a character
+			// Instrument Sans runs ~0.53em a character. Three lines fit; longer text is set smaller.
+			size := 21
+			for size > 14 && len(wrapWords(col.value, colW*19/(size*10))) > 3 {
+				size--
+			}
+			s.wrap(c, mid+8, size, "body", 400, col.value, colW*19/(size*10))
 		} else {
-			s.text(c, mid+22, 36, "display", 700, col.value)
+			end := s.w - frame
+			if i+2 < len(cols) {
+				end = cols[i+2]
+			}
+			s.text(c, mid+22, fitBold(col.value, end-cols[i+1]-2*pad, 36), "display", 700, col.value)
 		}
 	}
 	s.WriteString(`</g></svg>`)
 	return s.String()
 }
 
-func sheetLabel(st *scan.Stats, id string) string {
+func sheetLabel(l *locale, st *scan.Stats, id string) string {
 	n, of := sheetNumber(st, id)
-	return fmt.Sprintf("%d of %d", n, of)
+	return l.t("strip.sheet_value", n, of)
 }
 
-func harnessList(st *scan.Stats) string {
+func harnessList(l *locale, st *scan.Stats) string {
 	var names []string
 	for _, h := range st.Harnesses {
 		names = append(names, h.Name)
 	}
 	if len(names) == 0 {
-		return "none found"
+		return l.t("strip.none")
 	}
 	return strings.Join(names, ", ")
 }
 
+// wrapWords breaks s into lines of at most perLine Latin characters. A CJK character
+// counts as two and may end a line anywhere, except before closing punctuation.
 func wrapWords(s string, perLine int) []string {
 	var lines []string
 	var line string
-	for _, w := range strings.Fields(s) {
-		if line != "" && len(line)+1+len(w) > perLine {
+	cost := func(t string) int { return int(ems(t, .5)*2 + .5) }
+	for _, tok := range tokens(s) {
+		join := tok.space && line != ""
+		add := tok.text
+		if join {
+			add = " " + add
+		}
+		if line != "" && cost(line)+cost(add) > perLine {
 			lines = append(lines, line)
-			line = ""
+			line, add = "", tok.text
 		}
-		if line != "" {
-			line += " "
-		}
-		line += w
+		line += add
 	}
 	if line != "" {
 		lines = append(lines, line)
 	}
 	return lines
+}
+
+type token struct {
+	text  string
+	space bool // a space comes before it
+}
+
+// tokens splits text into words, and CJK text into characters with closing
+// punctuation kept on the character before it.
+func tokens(s string) []token {
+	var out []token
+	var word []rune
+	space := false
+	flush := func() {
+		if len(word) > 0 {
+			out = append(out, token{string(word), space})
+			word, space = nil, false
+		}
+	}
+	for _, r := range s {
+		switch {
+		case unicode.IsSpace(r):
+			flush()
+			space = true
+		case wide(r) && strings.ContainsRune("、。，．）」』！？：；", r) && len(out)+len(word) > 0:
+			if len(word) > 0 {
+				word = append(word, r)
+			} else {
+				out[len(out)-1].text += string(r)
+			}
+		case wide(r):
+			flush()
+			out = append(out, token{string(r), space})
+			space = false
+		default:
+			word = append(word, r)
+		}
+	}
+	flush()
+	return out
 }
 
 func commaInt(n int) string {

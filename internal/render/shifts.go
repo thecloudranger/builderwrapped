@@ -7,8 +7,6 @@ import (
 	"github.com/thecloudranger/builderwrapped/internal/scan"
 )
 
-var weekdayNames = [7]string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
-
 // weekdayLoad adds each day's prompts and commits to its weekday, Monday first.
 func weekdayLoad(st *scan.Stats) (load [7]int, total int) {
 	for d, n := range st.Days {
@@ -53,8 +51,8 @@ func Shifts(st *scan.Stats, o Opts) string {
 	s := newSheet("shifts", o)
 	load, total := weekdayLoad(st)
 	best := busiestWeekday(load)
-	top := s.hero(heroText{label: storyLine(st, "shifts"), number: pct(load[best], total),
-		caption: fmt.Sprintf("of your prompts and commits landed on a %s", weekdayNames[best])})
+	top := s.hero(heroText{label: storyLine(s.loc, st, "shifts"), number: pct(load[best], total),
+		caption: s.loc.t("shifts.caption", s.loc.list("weekdays.long", best))})
 
 	// One bar a weekday against the busiest; only the busiest is filled.
 	const base = 905
@@ -69,13 +67,15 @@ func Shifts(st *scan.Stats, o Opts) string {
 			fill, op = s.accent, ""
 		}
 		s.f(`<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" stroke="%s" stroke-width="2" %s><title>%s: %s</title></rect>`,
-			x, float64(base)-h, w, h, fill, s.ink, op, weekdayNames[i], commaInt(n))
-		s.text(int(x+w/2), base+36, 28, "display", 700, weekdayNames[i][:3], `text-anchor="middle"`)
+			x, float64(base)-h, w, h, fill, s.ink, op, s.loc.list("weekdays.long", i), commaInt(n))
+		day := s.loc.list("weekdays.short", i)
+		s.text(int(x+w/2), base+36, fitBold(day, int(cw)-8, 28), "display", 700, day, `text-anchor="middle"`)
 	}
 	s.line(margin, base, W-margin, base, 2)
 
-	weekend := fact{pct(load[5]+load[6], total), "of it on weekends"}
-	hour, night := fact{"—", "busiest hour: no prompts"}, fact{"—", "after 10pm: no prompts"}
+	l := s.loc
+	weekend := fact{pct(load[5]+load[6], total), l.t("shifts.weekend")}
+	hour, night := fact{"—", l.t("shifts.hour_none")}, fact{"—", l.t("shifts.night_none")}
 	if st.Prompts > 0 {
 		peak := 0
 		for h, n := range st.HourCounts {
@@ -83,9 +83,9 @@ func Shifts(st *scan.Stats, o Opts) string {
 				peak = h
 			}
 		}
-		hour = fact{fmt.Sprintf("%02d:00", peak), "busiest hour for prompts"}
-		night = fact{fmt.Sprintf("%.0f%%", nightShare(st)*100), "of prompts after 10pm"}
+		hour = fact{fmt.Sprintf("%02d:00", peak), l.t("shifts.hour")}
+		night = fact{fmt.Sprintf("%.0f%%", nightShare(st)*100), l.t("shifts.night")}
 	}
 	s.facts(weekend, hour, night)
-	return s.close(st, o, "prompt and commit dates and prompt hours")
+	return s.close(st, o, l.t("source.shifts"))
 }

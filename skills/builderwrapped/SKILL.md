@@ -55,7 +55,8 @@ log") opens it, and then only the part they named.
    Useful flags: `--year 2025`, `--roots ~/work,~/clients` for repo folders outside `~/code`,
    `~/dev`, `~/projects`, `~/src` and the other usual places, `--handle @name` for the name
    on the cards, `--stock riso` for the paper (`mixed`, `cyanotype`, `whiteprint`, `riso`,
-   `night`). When they only want numbers, `builderwrapped scan --json` prints the JSON and
+   `night`), `--lang ja` for the cards in another language (`ar`, `ja`, `ko`, `zh`;
+   English is the default and stays the default unless they ask). When they only want numbers, `builderwrapped scan --json` prints the JSON and
    draws nothing.
 3. **Read the JSON** and answer with the reply shape below. Read the fields with the guide
    that follows: each one has a catch that changes what you can claim.

@@ -32,8 +32,8 @@ func crewReady(st *scan.Stats) bool { return len(crew(st)) >= 3 }
 func Crew(st *scan.Stats, o Opts) string {
 	s := newSheet("crew", o)
 	all := crew(st)
-	top := s.hero(heroText{label: storyLine(st, "crew"), number: fmt.Sprint(len(all)),
-		caption: "models on the crew, ranked by tokens"})
+	top := s.hero(heroText{label: storyLine(s.loc, st, "crew"), number: fmt.Sprint(len(all)),
+		caption: s.loc.t("crew.caption")})
 
 	rows := all[:min(len(all), crewRows)]
 	const rowH, stampR = 46, 18
@@ -59,7 +59,7 @@ func Crew(st *scan.Stats, o Opts) string {
 		s.line(x0, y+rowH, x1, y+rowH, 1)
 	}
 	if more := len(all) - len(rows); more > 0 {
-		s.text(x0, top+14+len(rows)*rowH+40, 24, "body", 400, fmt.Sprintf("and %d more", more), `opacity=".8"`)
+		s.text(x0, top+14+len(rows)*rowH+40, 24, "body", 400, s.loc.t("crew.more", more), `opacity=".8"`)
 	}
-	return s.close(st, o, "agent token logs")
+	return s.close(st, o, s.loc.t("source.crew"))
 }

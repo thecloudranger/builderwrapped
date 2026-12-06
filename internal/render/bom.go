@@ -2,7 +2,6 @@ package render
 
 import (
 	"fmt"
-	"html"
 
 	"github.com/thecloudranger/builderwrapped/internal/scan"
 )
@@ -17,21 +16,22 @@ func BillOfMaterials(st *scan.Stats, o Opts) string {
 	for _, l := range st.Labour {
 		hours += l.Hours
 	}
-	top := s.hero(heroText{label: storyLine(st, "bom"), number: short(int64(lines)),
-		caption: fmt.Sprintf("lines added across %s commits, with %s hours of agent labour", commaInt(st.Commits), commaInt(int(hours+.5)))})
+	l := s.loc
+	top := s.hero(heroText{label: storyLine(l, st, "bom"), number: short(int64(lines)),
+		caption: l.t("bom.caption", commaInt(st.Commits), commaInt(int(hours+.5)))})
 
 	materials := []bomRow{
-		{"Code", "", short(int64(m.Code)), "lines", float64(m.Code)},
-		{"Docs", "", short(int64(m.Docs)), "lines", float64(m.Docs)},
-		{"Config and data", "", short(int64(m.Data)), "lines", float64(m.Data)},
-		{"Media", "images, video and fonts", commaInt(m.Media), "files", -1},
+		{l.t("bom.code"), "", short(int64(m.Code)), l.t("unit.lines"), float64(m.Code)},
+		{l.t("bom.docs"), "", short(int64(m.Docs)), l.t("unit.lines"), float64(m.Docs)},
+		{l.t("bom.data"), "", short(int64(m.Data)), l.t("unit.lines"), float64(m.Data)},
+		{l.t("bom.media"), l.t("bom.media_note"), commaInt(m.Media), l.t("unit.files"), -1},
 	}
 	var labour []bomRow
-	for _, l := range st.Labour {
-		labour = append(labour, bomRow{l.Mode, plural(l.Sessions, "session"), commaInt(int(l.Hours + .5)), "hours", l.Hours})
+	for _, lb := range st.Labour {
+		labour = append(labour, bomRow{l.t("labour." + lb.Mode), l.n("sessions", lb.Sessions, commaInt(lb.Sessions)), commaInt(int(lb.Hours + .5)), l.t("unit.hours"), lb.Hours})
 	}
 	s.bomTable(top, materials, labour)
-	return s.close(st, o, "git history and agent session logs")
+	return s.close(st, o, l.t("source.bom"))
 }
 
 // bomRow is one line of the bill: what, a note, how much and in what unit. The
@@ -47,7 +47,8 @@ func (s *sheet) bomTable(top int, parts ...[]bomRow) {
 	const titleH, headH, rowH = 52, 40, 40
 	x0, x1 := margin, W-margin
 	cols := []int{x0, x0 + 78, x0 + 560, x0 + 740, x1} // item, description, qty, unit
-	s.text(x0, top+34, 34, "display", 700, "Bill of materials")
+	l := s.loc
+	s.text(x0, top+34, 34, "display", 700, l.t("bom.title"))
 	y := top + titleH
 	nrows := 0
 	for _, p := range parts {
@@ -59,7 +60,7 @@ func (s *sheet) bomTable(top int, parts ...[]bomRow) {
 		s.line(c, y, c, bottom, 1)
 	}
 	const pad = 14
-	for i, h := range []string{"Item", "Description", "Qty", "Unit"} {
+	for i, h := range []string{l.t("bom.col_item"), l.t("bom.col_desc"), l.t("bom.col_qty"), l.t("bom.col_unit")} {
 		x, anchor := cols[i]+pad, ""
 		if i == 2 {
 			x, anchor = cols[3]-pad, `text-anchor="end"`
@@ -88,11 +89,12 @@ func (s *sheet) bomTable(top int, parts ...[]bomRow) {
 				qty += ` fill="` + s.accent + `"`
 			}
 			s.text(cols[0]+pad, base, 24, "display", 700, fmt.Sprint(n))
-			s.f(`<text x="%d" y="%d" class="body" font-size="23" font-weight="600">%s`, cols[1]+pad, base, html.EscapeString(r.item))
+			// The item, then its note in small type after it. Measured, not a tspan, so
+			// right-to-left text can't reorder the two.
+			s.text(cols[1]+pad, base, 23, "body", 600, r.item)
 			if r.note != "" {
-				s.f(`<tspan dx="12" font-weight="400" font-size="19" opacity=".7">%s</tspan>`, html.EscapeString(r.note))
+				s.text(cols[1]+pad+int(ems(r.item, .56)*23)+12, base, 19, "body", 400, r.note, `opacity=".7"`)
 			}
-			s.WriteString(`</text>`)
 			s.text(cols[3]-pad, base+2, 30, "display", 700, r.qty, qty)
 			s.text(cols[3]+pad, base, 21, "body", 400, r.unit)
 			y += rowH

@@ -3,6 +3,7 @@ package render
 import (
 	"fmt"
 	"html"
+	"strings"
 	"time"
 
 	"github.com/thecloudranger/builderwrapped/internal/scan"
@@ -12,21 +13,34 @@ import (
 // the longest streak lit in hi-vis and called out underneath.
 func Diary(st *scan.Stats, o Opts) string {
 	s := newSheet("diary", o)
-	s.text(margin, 160, 45, "display", 700, storyLine(st, "diary"))
+	l := s.loc
+	x, anchor := margin, ""
+	if l.rtl() {
+		x, anchor = W-margin, `text-anchor="end"`
+	}
+	label := storyLine(l, st, "diary")
+	s.text(x, 160, fitBold(label, W-2*margin, 45), "display", 700, label, anchor)
 	if st.ActiveDays > 0 {
-		s.text(margin, 275, 100, "display", 700, "You built on")
-		s.f(`<text x="%d" y="%d" class="display" font-size="100" font-weight="700"><tspan font-size="128" font-weight="900">%d</tspan> days this year.</text>`,
-			margin, 392, st.ActiveDays)
+		first := l.t("diary.built_on")
+		s.text(x, 275, fitBold(first, W-2*margin, 100), "display", 700, first, anchor)
+		// The day count is set bigger inside its sentence, wherever the language puts it.
+		before, after, _ := strings.Cut(l.n("diary.days", st.ActiveDays, "\x00"), "\x00")
+		n := fmt.Sprint(st.ActiveDays)
+		size := min(100, fitBold(before+n+n+after, W-2*margin, 100))
+		attrs := strings.Join(s.bidi(before+after, []string{anchor}), " ")
+		s.f(`<text x="%d" y="%d" class="display" font-size="%d" font-weight="700" %s>%s<tspan font-size="%d" font-weight="900">%s</tspan>%s</text>`,
+			x, 392, size, attrs, html.EscapeString(before), size*128/100, n, html.EscapeString(after))
 	} else {
-		s.text(margin, 275, 100, "display", 700, "No build days")
-		s.text(margin, 392, 100, "display", 700, "found yet.")
+		for i, line := range []string{l.t("diary.none1"), l.t("diary.none2")} {
+			s.text(x, 275+i*117, fitBold(line, W-2*margin, 100), "display", 700, line, anchor)
+		}
 	}
 
 	end := s.calendar(st, 450)
 	if st.LongestStreak > 1 {
 		s.streak(st, end)
 	}
-	return s.close(st, o, "a day counts if you prompted, committed or started a harness")
+	return s.close(st, o, l.t("source.diary"))
 }
 
 // Calendar geometry: six months to a row, weeks as columns starting on Monday.
@@ -46,7 +60,7 @@ func (s *sheet) calendar(st *scan.Stats, y int) (streakEnd [2]int) {
 		mx := margin + (mi%6)*(monthW+monthGap)
 		my := y + (mi/6)*monthRowH
 		first := time.Date(st.Year, time.Month(mi+1), 1, 0, 0, 0, 0, time.UTC)
-		s.text(mx, my+22, 26, "display", 700, first.Format("Jan"))
+		s.text(mx, my+22, 26, "display", 700, s.loc.list("months.short", mi))
 		lead := (int(first.Weekday()) + 6) % 7 // Monday first
 		for d := first; d.Month() == first.Month(); d = d.AddDate(0, 0, 1) {
 			slot := lead + d.Day() - 1
@@ -55,7 +69,7 @@ func (s *sheet) calendar(st *scan.Stats, y int) (streakEnd [2]int) {
 			key := d.Format("2006-01-02")
 			n, active := st.Days[key]
 			index := int(d.Sub(jan1).Hours() / 24)
-			title := fmt.Sprintf("%s: %d", d.Format("Jan 2"), n)
+			title := fmt.Sprintf("%s: %d", s.loc.date(int(d.Month()), d.Day()), n)
 			switch {
 			case inStreak(st, key):
 				k := int(d.Sub(mustDate(st.StreakStart)).Hours() / 24)
@@ -92,14 +106,16 @@ func shade(n int) float64 {
 // streak writes the longest run of days and joins it to its last cell with a leader.
 func (s *sheet) streak(st *scan.Stats, from [2]int) {
 	const y = 1035
-	headline := fmt.Sprintf("%d days in a row", st.LongestStreak)
+	l := s.loc
+	headline := l.n("diary.streak", st.LongestStreak, st.LongestStreak)
+	start, end := mustDate(st.StreakStart), mustDate(st.StreakEnd)
 	s.text(margin, y, 64, "display late", 700, headline, `fill="`+s.accent+`"`)
 	s.text(margin, y+40, 28, "body late", 400,
-		fmt.Sprintf("from %s to %s", mustDate(st.StreakStart).Format("Jan 2"), mustDate(st.StreakEnd).Format("Jan 2")))
+		l.t("diary.range", l.date(int(start.Month()), start.Day()), l.date(int(end.Month()), end.Day())))
 	if from == [2]int{} {
 		return
 	}
-	textEnd := margin + len(headline)*64*34/100 + 20 // Big Shoulders bold: ~0.34em a character
+	textEnd := margin + int(ems(headline, .34)*64) + 20 // Big Shoulders bold: ~0.34em a character
 	midY := y - 22
 	length := (midY - from[1]) + abs(from[0]-textEnd)
 	s.f(`<path class="line" style="--len:%d;--d:2.2s" d="M%d %dV%dH%d" fill="none" stroke="%s" stroke-width="3"/>`,
