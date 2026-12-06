@@ -61,6 +61,20 @@ release's `checksums.txt`. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 On Windows, harness starts aren't counted, because PowerShell history has no timestamps.
 Everything else (prompts, tokens, commits) is read as on macOS and Linux.
 
+## Security
+
+- **No network calls.** The build contains no networking code. In a clone,
+  `go list -deps . | grep -xE 'net|net/http|crypto/tls'` prints nothing.
+- **Counts, not text.** It reads timestamps, counts and sizes. The few things it tallies
+  (risky commands, "You're absolutely right", frustrated prompts) are matched in memory
+  and only the count is kept.
+- **Checked downloads.** Every release has a `checksums.txt`, which both install scripts
+  check. To check a download yourself: `shasum -a 256 -c checksums.txt --ignore-missing`.
+  `go install` is checked by Go's checksum database.
+- **The agent skill installs nothing.** It checks that `builderwrapped` is on your PATH
+  and otherwise points you to [Install](#install). The skills.sh audits dated Dec 5 quote
+  install lines that had already been removed in v0.1.2.
+
 ## Ask your agent
 
 builderwrapped comes with a skill for coding agents (Claude Code, Codex, OpenCode, Cursor and
