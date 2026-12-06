@@ -22,7 +22,11 @@ func Cover(st *scan.Stats, o Opts) string {
 	wordW := int(ems(word, .4) * 46)
 	size := heroFit(n, split-margin-24, wordW)
 	s.f(`<text x="%d" y="%d" class="display hero" font-size="%d" font-weight="900">%s</text>`, margin-4, 316, size, n)
-	s.text(margin-4+int(numberEms(n)*float64(size))+14, 316, 46, "display", 700, word)
+	gap := 14
+	if hasRTL(word) {
+		gap = 26
+	}
+	s.text(margin-4+int(numberEms(n)*float64(size))+gap, 316, 46, "display", 700, word)
 
 	// The rest of the year as a row of facts, each number over its label.
 	type item struct{ value, label string }
@@ -75,22 +79,29 @@ func rebuiltAny(st *scan.Stats) bool {
 }
 
 // heroFit picks the hero number's size so the number and the word after it fit width.
-// Big Shoulders Black digits run about 0.4em wide and a comma about 0.2em; "prompts" at
-// 46px is about 150px.
 func heroFit(n string, width, wordW int) int {
 	size := int(float64(width-14-wordW) / numberEms(n))
 	return min(size, 200)
 }
 
-// numberEms is how wide a number runs in Big Shoulders Black: digits ~0.4em, commas ~0.2em.
+// blackWidths are Big Shoulders Display Black's advance widths, in ems, for the
+// characters a hero number uses (from the embedded font's hmtx table).
+var blackWidths = map[rune]float64{
+	'0': .507, '1': .274, '2': .49, '3': .504, '4': .511, '5': .515, '6': .498, '7': .485,
+	'8': .5, '9': .499, ',': .251, '.': .25, '%': .682, 'K': .496, 'M': .745, 'G': .493, 'B': .472,
+	'×': .45, ' ': .22,
+}
+
+// numberEms is how wide a number runs in Big Shoulders Black with the hero's -0.03em
+// letter-spacing.
 func numberEms(n string) float64 {
 	em := 0.0
 	for _, r := range n {
-		if r == ',' {
-			em += .2
-		} else {
-			em += .4
+		w, ok := blackWidths[r]
+		if !ok {
+			w = .5
 		}
+		em += w - .03
 	}
 	return em
 }
