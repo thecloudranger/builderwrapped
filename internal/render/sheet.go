@@ -263,6 +263,17 @@ func (s *sheet) hero(h heroText) (contentTop int) {
 	default:
 		number(x-6*dir, numberY, "")
 	}
+	// A short number ("9") leaves the line beside it empty, so the caption moves up
+	// next to it, its last line on the number's baseline.
+	numW := int(numberEms(h.number) * numberSize)
+	if h.unit == "" && numW < (W-2*margin)*2/5 {
+		cx := x + (numW+48)*dir
+		perLine := (W - 2*margin - numW - 48) * 19 / (captionSize * 10)
+		lines := wrapWords(h.caption, perLine)
+		y := numberY - (len(lines)-1)*captionSize*6/5
+		s.wrap(cx, y, captionSize, "body", 400, h.caption, perLine, anchor)
+		return numberY + 70
+	}
 	below := s.wrap(x, captionY, captionSize, "body", 400, h.caption, 44, anchor)
 	return below + 40
 }

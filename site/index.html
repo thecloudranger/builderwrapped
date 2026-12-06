@@ -4,13 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>builderwrapped: your year as an AI builder, drawn from your own machine</title>
-<meta name="description" content="A local CLI that rebuilds your year with Claude Code, Codex and OpenCode from your prompt log, git and shell history, and draws it as a set of construction drawings. Reads counts, never your prompts.">
+<meta name="description" content="A local CLI that rebuilds your year with Claude Code, Codex and OpenCode from your prompt log, git and shell history, then draws it as a set of construction drawings. It counts things and never opens the text of your prompts.">
 <link rel="canonical" href="https://builderwrapped.com/">
-<meta name="description" content="Your year as an AI builder, rebuilt on your own machine from your prompt log, git and shell. No prompt text read, no network calls.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="builderwrapped">
 <meta property="og:title" content="builderwrapped: your year, as built">
-<meta property="og:description" content="Your year as an AI builder, rebuilt on your own machine from your prompt log, git and shell. No prompt text read, no network calls.">
+<meta property="og:description" content="Your year as an AI builder, rebuilt on your own machine from your prompt log, git and shell. It doesn't read your prompts or make network calls.">
 <meta property="og:url" content="https://builderwrapped.com/">
 <meta property="og:image" content="https://builderwrapped.com/og.png">
 <meta property="og:image:width" content="1200">
@@ -18,7 +17,7 @@
 <meta property="og:image:alt" content="A builderwrapped cover card: 4,955 prompts, 1,876 commits, 62 new repos, beside a chart of the year by month.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="builderwrapped: your year, as built">
-<meta name="twitter:description" content="Your year as an AI builder, rebuilt on your own machine. No prompt text read, no network calls.">
+<meta name="twitter:description" content="Your year as an AI builder, rebuilt on your own machine. It doesn't read your prompts or make network calls.">
 <meta name="twitter:image" content="https://builderwrapped.com/og.png">
 <meta name="theme-color" content="#1D3FA8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231D3FA8'/%3E%3Cpath d='M6 26V6h20' fill='none' stroke='%23EAF0FB' stroke-width='3'/%3E%3Crect x='14' y='14' width='8' height='8' fill='%23FFE14D'/%3E%3C/svg%3E">
@@ -102,6 +101,7 @@
   .head p { max-width: 42ch; opacity: .85; }
   .sheets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 32px; }
   .sheets figure { margin: 0; }
+  .sheets figure.wide { grid-column: span 2; } /* the landscape cover fills the last row beside a sheet */
   .sheets a { display: block; }
   .sheets img { width: 100%; height: auto; display: block; box-shadow: 0 24px 48px rgba(0,0,0,.35); }
   .sheets figcaption { margin-top: 14px; max-width: 42ch; }
@@ -148,6 +148,7 @@
     .nav { margin-bottom: 56px; }
     .nav ul { gap: 18px; }
     .sheets { grid-template-columns: 1fr 1fr; gap: 28px 20px; }
+    .sheets figure.wide { grid-column: auto; }
     .dims { left: 24px; right: 24px; }
     .strip dl { grid-template-columns: 1fr 1fr; }
     .strip div { border-bottom: 2px solid var(--chalk); }
@@ -199,7 +200,7 @@
           <img src="demo/sheets/5-plumbing.svg" alt="" width="1080" height="1350">
           <img src="demo/sheets/7-exploded.svg" alt="" width="1080" height="1350">
         </div>
-        <p class="hero-note">Reads timestamps, counts and sizes. Never your prompts or code, and it makes no network calls.</p>
+        <p class="hero-note">It reads timestamps, counts and sizes. It doesn't read your prompts or code, and it makes no network calls.</p>
       </div>
     </div>
   </div>
@@ -242,7 +243,7 @@
           <a href="demo/"><img src="demo/sheets/7-exploded.svg" alt="The what exploded sheet: 38 GB of disk left, usage limits hit, risky commands and a site inspector's verdict." width="1080" height="1350" loading="lazy"></a>
           <figcaption><b>What exploded</b>Usage limits, <code class="hot">rm -rf</code>, force pushes, leftover <code class="hot">node_modules</code>, and a verdict on your trade.</figcaption>
         </figure>
-        <figure>
+        <figure class="wide">
           <a href="demo/"><img src="demo/sheets/0-cover.svg" alt="The cover card for X: 4,955 prompts, with commits, new repos and disk left beside a chart of the months." width="1200" height="675" loading="lazy"></a>
           <figcaption><b>Cover</b>The whole year on one card, sized for X.</figcaption>
         </figure>
@@ -287,7 +288,7 @@
     <div class="wrap">
       <div>
         <h2>Ask your agent</h2>
-        <p>A skill for Claude Code, Codex, OpenCode, Cursor and others runs builderwrapped and talks you through your year, with each number's caveats. It works from builderwrapped's output, never your prompt history.</p>
+        <p>A skill for Claude Code, Codex, OpenCode, Cursor and others runs builderwrapped and talks you through your year, with each number's caveats. It works from builderwrapped's output and doesn't open your prompt history.</p>
         <code class="line">npx skills add thecloudranger/builderwrapped</code>
       </div>
       <div>
