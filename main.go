@@ -58,12 +58,14 @@ func main() {
 	switch cmd {
 	case "version":
 		fmt.Println("builderwrapped", currentVersion())
+	case "help":
+		fmt.Print(helpText())
 	case "scan":
 		scanCmd(args)
 	case "wrap":
 		wrapCmd(args)
 	default:
-		fmt.Fprintf(os.Stderr, "builderwrapped: unknown command %q (try: builderwrapped, builderwrapped scan --json)\n", cmd)
+		fmt.Fprintf(os.Stderr, "builderwrapped: unknown command %q (try: builderwrapped --help)\n", cmd)
 		os.Exit(2)
 	}
 }
@@ -105,6 +107,17 @@ func scanCmd(args []string) {
 	fs := flag.NewFlagSet("scan", flag.ExitOnError)
 	c := commonFlags(fs)
 	asJSON := fs.Bool("json", false, "print stats as JSON")
+	fs.Usage = func() {
+		out := fs.Output()
+		fmt.Fprint(out, `builderwrapped scan: count your year and print the numbers. Draws nothing.
+
+  builderwrapped scan           a short summary
+  builderwrapped scan --json    every number, as JSON (the same as builderwrapped-<year>.json)
+
+Options:
+`)
+		fs.PrintDefaults()
+	}
 	fs.Parse(args)
 	if *asJSON {
 		st, err := scan.Run(c.options())
@@ -145,9 +158,15 @@ func wrapCmd(args []string) {
 	// comes back in one line. Until then the cards are English.
 	lang := new(string)
 	*lang = "en"
+	weekend := fs.String("weekend", render.WeekendFor(localZone()), "your weekend, for the share of work done on weekends: "+strings.Join(render.Weekends(), ", ")+", guessed from your time zone")
 	machine := fs.String("machine", "", `name for this computer in a merged year (default: "Mac", "Linux", "Android (Termux)"...)`)
 	var adds files
 	fs.Var(&adds, "add", "another machine's builderwrapped-<year>.json to add to this year (repeat for more)")
+	fs.Usage = func() {
+		fmt.Fprint(fs.Output(), helpText())
+		fs.PrintDefaults()
+		fmt.Fprint(fs.Output(), "\nMore: https://builderwrapped.com\n")
+	}
 	fs.Parse(args)
 
 	o := c.options()
@@ -187,7 +206,10 @@ func wrapCmd(args []string) {
 	if !slices.Contains(render.Langs(), *lang) {
 		fail(fmt.Errorf("unknown language %q: pick one of %s", *lang, strings.Join(render.Langs(), ", ")))
 	}
-	ro := render.Opts{Handle: *handle, Stock: *stock, Lang: *lang}
+	if !slices.Contains(render.Weekends(), *weekend) {
+		fail(fmt.Errorf("unknown weekend %q: pick one of %s", *weekend, strings.Join(render.Weekends(), ", ")))
+	}
+	ro := render.Opts{Handle: *handle, Stock: *stock, Lang: *lang, Weekend: *weekend}
 	if ro.Handle == "" {
 		ro.Handle = defaultHandle()
 	}
@@ -246,6 +268,72 @@ func wrapCmd(args []string) {
 	if *c.debug {
 		saveLog(os.Stdout)
 	}
+}
+
+// helpText is what --help and `builderwrapped help` print before the option list:
+// what the tool does, the one command to start with, and what to try next.
+func helpText() string {
+	y := time.Now().Year()
+	return fmt.Sprintf(`builderwrapped: your year with AI coding agents, drawn as a set of sheets.
+
+It reads what Claude Code, Codex and OpenCode leave on this computer, plus your
+git and shell history. It reads timestamps, counts and sizes, never your prompts
+or code, and makes no network calls.
+
+Get started
+  builderwrapped
+      Reads this year (a few seconds to a minute) and opens your story in the
+      browser. Save the sheets you like as PNG or video from that page and post
+      them yourself. Nothing is posted for you.
+
+Next steps
+  Commits look low?      builderwrapped --roots ~/work,~/clients
+                         (repos outside ~/code, ~/dev, ~/projects and similar)
+  Name on the cards      builderwrapped --handle @you
+  Another weekend        builderwrapped --weekend fri-sat
+                         (guessed from your time zone; sat-sun almost everywhere)
+  Another computer       run it there, copy its builderwrapped-%[1]d.json here, then
+                         builderwrapped --add builderwrapped-%[1]d.json
+  Different paper        builderwrapped --stock riso
+  Just the numbers       builderwrapped scan --json
+  Something looks off    builderwrapped --debug
+                         (saves a log with counts and errors, no prompt text)
+
+Ask your coding agent
+  npx skills add thecloudranger/builderwrapped
+      Adds the builderwrapped skill to Claude Code, Codex, OpenCode, Cursor and
+      others. Then ask "what did my year look like?" and it runs builderwrapped
+      and explains each number, using only builderwrapped's output.
+
+Where it writes (change with --out)
+  ~/builderwrapped/builderwrapped-%[1]d.html   your story, with every sheet
+  ~/builderwrapped/builderwrapped-%[1]d.json   the numbers
+  ~/builderwrapped/builderwrapped-%[1]d/       each sheet as an SVG
+
+Commands
+  builderwrapped [wrap]   read the year and draw the story (the default)
+  builderwrapped scan     print the numbers, draw nothing
+  builderwrapped version  print the version
+  builderwrapped help     show this
+
+Options
+`, y)
+}
+
+// localZone is the computer's IANA time zone name, such as "Asia/Riyadh", or "".
+func localZone() string {
+	if tz := os.Getenv("TZ"); tz != "" {
+		return strings.TrimPrefix(tz, ":")
+	}
+	if l, err := os.Readlink("/etc/localtime"); err == nil {
+		if i := strings.Index(l, "zoneinfo/"); i >= 0 {
+			return l[i+len("zoneinfo/"):]
+		}
+	}
+	if out, err := exec.Command("getprop", "persist.sys.timezone").Output(); err == nil { // Android (Termux)
+		return strings.TrimSpace(string(out))
+	}
+	return ""
 }
 
 // defaultHandle uses github.user from git config, then user.name.

@@ -208,6 +208,12 @@ func gitActivity(o Options) (GitResult, Source) {
 		}
 		findRepos(r, 3, seen, &repos)
 	}
+	fromRoots := len(repos)
+	folders := agentFolders(o)
+	for _, d := range folders {
+		repoForFolder(o.Home, d, seen, &repos)
+	}
+	diag.Printf("git: %d agent folders added %d repos outside the usual folders", len(folders), len(repos)-fromRoots)
 	global := strings.ToLower(strings.TrimSpace(gitOut(o.Home, "config", "--global", "user.email")))
 	diag.Printf("git: %d of %d repo folders exist, %d repos found, global user.email set: %v", present, len(roots), len(repos), global != "")
 	logStart := time.Now()

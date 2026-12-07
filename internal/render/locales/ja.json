@@ -75,7 +75,7 @@
     "plumbing.caption": "%s以降のコミット（新しいリポジトリ%d個）",
     "plumbing.caption_none": "今年のコミット",
     "plumbing.measured": "実測",
-    "plumbing.rebuilt": "再構成：会話ログは削除済み",
+    "plumbing.rebuilt": "再構成：エージェントのログなし",
     "plumbing.prompts": "プロンプト",
     "plumbing.tooltip": "%s：コミット%d件（%s）",
     "conf.measured": "実測",

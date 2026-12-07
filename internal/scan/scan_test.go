@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -155,5 +156,42 @@ func TestClonesCountOnceAndFutureCommitsAreSkipped(t *testing.T) {
 				t.Errorf("%d: a commit dated %s was counted", year, futureDay)
 			}
 		}
+	}
+}
+
+func TestReposWhereAgentsRanAreFound(t *testing.T) {
+	h := fakeHome(t)
+	// A work laptop's layout: the repo sits outside every usual folder, and Claude Code
+	// was started in a subfolder of it.
+	moved := filepath.Join(h, "Clients", "acme", "demo")
+	if err := os.MkdirAll(filepath.Dir(moved), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(h, "code", "demo"), moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(moved, "api"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before, err := Run(Options{Home: h, Year: 2026, Loc: time.UTC})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if before.Commits != 0 {
+		t.Fatalf("commits %d before any agent ran there; the repo should be out of reach", before.Commits)
+	}
+	f, err := os.OpenFile(filepath.Join(h, ".claude", "history.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprintf(f, `{"display":"x","timestamp":1767225600000,"project":%q}`+"\n", filepath.Join(moved, "api"))
+	fmt.Fprintf(f, `{"display":"x","timestamp":1767225600000,"project":%q}`+"\n", h) // home itself is never walked
+	f.Close()
+	st, err := Run(Options{Home: h, Year: 2026, Loc: time.UTC})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Commits != 2 || st.ReposStarted != 1 {
+		t.Errorf("commits %d, repos %d; want 2 and 1 from the repo the agent ran in", st.Commits, st.ReposStarted)
 	}
 }

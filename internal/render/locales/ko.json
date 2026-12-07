@@ -75,7 +75,7 @@
     "plumbing.caption": "%s부터의 커밋, 새 저장소 %d개",
     "plumbing.caption_none": "올해의 커밋",
     "plumbing.measured": "실측",
-    "plumbing.rebuilt": "재구성: 대화 기록 삭제됨",
+    "plumbing.rebuilt": "재구성: 에이전트 기록 없음",
     "plumbing.prompts": "프롬프트",
     "plumbing.tooltip": "%s: 커밋 %d개 (%s)",
     "conf.measured": "실측",
