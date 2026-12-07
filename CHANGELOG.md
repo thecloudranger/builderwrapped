@@ -11,6 +11,8 @@ Removed. Internal refactors and test-only changes are left out.
 
 ### Added
 
+- `--lang` draws the cards in Arabic, Japanese, Korean or Chinese (`ar`, `ja`, `ko`,
+  `zh`). English stays the default.
 - `--help` explains how to start: the one command to run, what to try next (`--roots`,
   `--handle`, `--add`, `--debug`) and where the story is written. `builderwrapped help`
   prints the same.
