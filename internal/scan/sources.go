@@ -184,6 +184,7 @@ func shellHistory(o Options) (shellResult, Source) {
 type GitResult struct {
 	Commits    []CommitFact // the person's commits in the year, with what each added
 	Repos      []RepoFact   // repos whose first commit is in the year
+	Sites      []SiteFact   // each repo with your commits in the year, and the days they fell on
 	NodeModule int          // repos with a node_modules folder still on disk
 }
 
@@ -291,6 +292,7 @@ func gitActivity(o Options) (GitResult, Source) {
 		if len(yours) > 0 {
 			measure = append(measure, repoEmails{repo, emails})
 			res.Commits = append(res.Commits, yours...)
+			res.Sites = append(res.Sites, siteFact(root, repo, yours))
 		}
 		src.Items++
 		if !first.IsZero() && inYear(first, o) {
@@ -426,4 +428,19 @@ func shellFiles(home string) []string {
 		files = append(files, filepath.Join(appData, "Microsoft", "Windows", "PowerShell", "PSReadLine", "ConsoleHost_history.txt"))
 	}
 	return files
+}
+
+// siteFact is one repo's working days in the year, from your commits in it. Its folder
+// name is kept for the sites sheet on this machine only: it is never written out.
+func siteFact(root, repo string, yours []CommitFact) SiteFact {
+	seen := map[string]bool{}
+	var days []string
+	for _, c := range yours {
+		if !seen[c.Day] {
+			seen[c.Day] = true
+			days = append(days, c.Day)
+		}
+	}
+	sort.Strings(days)
+	return SiteFact{Root: hashID(root), Name: filepath.Base(repo), Days: days}
 }

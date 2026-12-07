@@ -19,6 +19,7 @@ type Opts struct {
 	EmbedFonts bool
 	Lang       string // locale code, one of Langs(); "" is English
 	Weekend    string // one of Weekends(); "" is Saturday and Sunday
+	RepoNames  bool   // name repos on the sites sheet; otherwise they are "repo A", "repo B"...
 }
 
 // Sheet geometry, in SVG user units (1 unit = 1 px at 1080×1350).
@@ -37,6 +38,7 @@ const (
 	yellow    = "#FFE14D"
 	pink      = "#FF3D8B"
 	hivis     = "#FF5B14"
+	kraft     = "#C8A46E"
 )
 
 // paper is a sheet's stock: background, ink, one loud accent, tones for a series
@@ -52,13 +54,14 @@ var stocks = map[string]paper{
 	"whiteprint": {chalk, navy, hivis, [4]string{navy, hivis, yellow, cyanotype}, false, false},
 	"riso":       {pink, navy, yellow, [4]string{navy, yellow, chalk, cyanotype}, false, false},
 	"night":      {navy, chalk, hivis, [4]string{chalk, hivis, yellow, pink}, true, false},
+	"kraft":      {kraft, navy, yellow, [4]string{navy, yellow, pink, cyanotype}, false, true},
 }
 
 // mixedStock is the default set: each sheet on the stock that suits it.
-var mixedStock = map[string]string{"cover": "cyanotype", "vibes": "riso", "crew": "cyanotype", "diary": "whiteprint", "shifts": "night", "plumbing": "cyanotype", "bom": "whiteprint", "sites": "riso", "exploded": "night"}
+var mixedStock = map[string]string{"cover": "cyanotype", "vibes": "riso", "crew": "cyanotype", "diary": "whiteprint", "shifts": "night", "plumbing": "cyanotype", "bom": "whiteprint", "sites": "kraft", "machines": "riso", "exploded": "night"}
 
 // Stocks lists the paper choices, the default first.
-func Stocks() []string { return []string{"mixed", "cyanotype", "whiteprint", "riso", "night"} }
+func Stocks() []string { return []string{"mixed", "cyanotype", "whiteprint", "riso", "night", "kraft"} }
 
 func (o Opts) paper(id string) paper {
 	if p, ok := stocks[o.Stock]; ok {
@@ -366,7 +369,11 @@ func (s *sheet) close(st *scan.Stats, o Opts, source string) string {
 			if i+2 < len(cols) {
 				end = cols[i+2]
 			}
-			s.text(c, mid+22, fitBold(col.value, end-cols[i+1]-2*pad, 36), "display", 700, col.value)
+			attrs := []string{}
+			if i == 2 {
+				attrs = append(attrs, `data-sheet-of="`+html.EscapeString(sheetTemplate(l))+`"`)
+			}
+			s.text(c, mid+22, fitBold(col.value, end-cols[i+1]-2*pad, 36), "display", 700, col.value, attrs...)
 		}
 	}
 	s.WriteString(`</g></svg>`)
@@ -376,6 +383,12 @@ func (s *sheet) close(st *scan.Stats, o Opts, source string) string {
 func sheetLabel(l *locale, st *scan.Stats, id string) string {
 	n, of := sheetNumber(st, id)
 	return l.t("strip.sheet_value", n, of)
+}
+
+// sheetTemplate is the footer's "Sheet N of M" with {n} and {of} in place of the
+// numbers, for the story page to renumber a set with sheets left out.
+func sheetTemplate(l *locale) string {
+	return strings.NewReplacer("1111111", "{n}", "9999999", "{of}").Replace(l.t("strip.sheet_value", 1111111, 9999999))
 }
 
 func harnessList(l *locale, st *scan.Stats) string {

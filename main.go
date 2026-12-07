@@ -156,6 +156,7 @@ func wrapCmd(args []string) {
 	stock := fs.String("stock", "mixed", "paper for the sheets: "+strings.Join(render.Stocks(), ", "))
 	lang := fs.String("lang", "en", "language on the cards: "+strings.Join(render.Langs(), ", ")+". English is the default; check the layout of any other")
 	weekend := fs.String("weekend", render.WeekendFor(localZone()), "your weekend, for the share of work done on weekends: "+strings.Join(render.Weekends(), ", ")+", guessed from your time zone")
+	repoNames := fs.Bool("repo-names", false, "name your repos on the sites sheet (default: repo A, repo B...); the story page can switch this too")
 	machine := fs.String("machine", "", `name for this computer in a merged year (default: "Mac", "Linux", "Android (Termux)"...)`)
 	var adds files
 	fs.Var(&adds, "add", "another machine's builderwrapped-<year>.json to add to this year (repeat for more)")
@@ -206,7 +207,7 @@ func wrapCmd(args []string) {
 	if !slices.Contains(render.Weekends(), *weekend) {
 		fail(fmt.Errorf("unknown weekend %q: pick one of %s", *weekend, strings.Join(render.Weekends(), ", ")))
 	}
-	ro := render.Opts{Handle: *handle, Stock: *stock, Lang: *lang, Weekend: *weekend}
+	ro := render.Opts{Handle: *handle, Stock: *stock, Lang: *lang, Weekend: *weekend, RepoNames: *repoNames}
 	if ro.Handle == "" {
 		ro.Handle = defaultHandle()
 	}
