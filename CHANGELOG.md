@@ -9,6 +9,8 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-07
+
 ### Added
 
 - `--lang` draws the cards in Arabic, Japanese, Korean or Chinese (`ar`, `ja`, `ko`,
@@ -30,6 +32,7 @@ Removed. Internal refactors and test-only changes are left out.
   close to zero.
 - Counts of one read in the singular: "1 prompt typed after midnight", "1 repo still
   carrying node_modules", "1 usage limit hit".
+- The Arabic headline on the last sheet reads naturally: مو كل شي سِلِم.
 - A month with no agent logs is labelled "rebuilt: no agent logs" instead of "rebuilt:
   transcripts deleted", which was wrong for months before you used an agent at all.
 
@@ -125,7 +128,8 @@ Removed. Internal refactors and test-only changes are left out.
   errors, with your home folder, user name and repo names hidden. A failed run or crash
   saves it without being asked.
 
-[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/thecloudranger/builderwrapped/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.0...v0.1.1
