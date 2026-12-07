@@ -52,6 +52,10 @@ irm https://builderwrapped.com/install.ps1 | iex
 ```
 
 Then run `builderwrapped`. It reads your year, draws the story and opens it in your browser.
+
+Using Claude Code, Codex, OpenCode or Cursor? Add the skill with
+`npx skills add thecloudranger/builderwrapped` and ask your agent what your year looked
+like ([more](#ask-your-agent)). `builderwrapped --help` lists everything else.
 `builderwrapped scan --json` prints the numbers without drawing anything.
 
 Builds cover macOS, Linux and Windows on amd64 and arm64. The Linux binaries are static, so

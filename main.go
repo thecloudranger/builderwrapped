@@ -299,6 +299,12 @@ Next steps
   Something looks off    builderwrapped --debug
                          (saves a log with counts and errors, no prompt text)
 
+Ask your coding agent
+  npx skills add thecloudranger/builderwrapped
+      Adds the builderwrapped skill to Claude Code, Codex, OpenCode, Cursor and
+      others. Then ask "what did my year look like?" and it runs builderwrapped
+      and explains each number, using only builderwrapped's output.
+
 Where it writes (change with --out)
   ~/builderwrapped/builderwrapped-%[1]d.html   your story, with every sheet
   ~/builderwrapped/builderwrapped-%[1]d.json   the numbers

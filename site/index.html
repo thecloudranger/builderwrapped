@@ -192,6 +192,7 @@
             <button type="button" id="copy">Copy</button>
           </div>
           <p class="then">Then run <code>builderwrapped</code>. It reads your year, draws it and opens it in your browser.</p>
+          <p class="then">Using Claude Code, Codex or Cursor? Add the skill with <code>npx skills add thecloudranger/builderwrapped</code> and ask your agent what your year looked like. <a href="#ask-your-agent">More</a></p>
         </div>
       </div>
       <div>
@@ -279,7 +280,7 @@
         <div class="swatch solid" aria-hidden="true"></div>
         <p><b>Measured.</b> Agent logs cover the month, so prompts, tokens and session hours are counted.</p>
         <div class="swatch hatch" aria-hidden="true"></div>
-        <p><b>Rebuilt.</b> The transcripts are gone, so the month is counted from the prompt log, git and shell. The sheets hatch it, so nobody mistakes it for measured.</p>
+        <p><b>Rebuilt.</b> There are no agent logs for the month, because they were deleted or you hadn&rsquo;t used an agent yet, so it is counted from the prompt log, git and shell. The sheets hatch it, so nobody mistakes it for measured.</p>
       </div>
     </div>
   </section>
@@ -287,7 +288,7 @@
   <section class="more" aria-label="More ways to use it">
     <div class="wrap">
       <div>
-        <h2>Ask your agent</h2>
+        <h2 id="ask-your-agent">Ask your agent</h2>
         <p>A skill for Claude Code, Codex, OpenCode, Cursor and others runs builderwrapped and talks you through your year, with each number's caveats. It works from builderwrapped's output and doesn't open your prompt history.</p>
         <code class="line">npx skills add thecloudranger/builderwrapped</code>
       </div>

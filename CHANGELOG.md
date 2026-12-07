@@ -14,6 +14,8 @@ Removed. Internal refactors and test-only changes are left out.
 - `--help` explains how to start: the one command to run, what to try next (`--roots`,
   `--handle`, `--add`, `--debug`) and where the story is written. `builderwrapped help`
   prints the same.
+- The agent skill is pointed to where people start: under the install command on the
+  site and in the README, in `--help`, and in the line printed when a run finishes.
 - `--weekend` (sat-sun, fri-sat, thu-fri, fri, sun) sets which days count as the
   weekend on the shift log. It's guessed from your time zone, so Saudi Arabia and most of
   the Gulf get Friday and Saturday.
