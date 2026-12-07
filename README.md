@@ -53,19 +53,7 @@ irm https://builderwrapped.com/install.ps1 | iex
 
 Then run `builderwrapped`. It reads your year, draws the story and opens it in your browser.
 
-```mermaid
-flowchart LR
-  subgraph machine["On your computer (no network calls)"]
-    direction LR
-    CC["Claude Code<br/>~/.claude"] --> BW
-    CX["Codex<br/>~/.codex"] --> BW
-    OC["OpenCode<br/>~/.local/share/opencode"] --> BW
-    GIT["git repos<br/>~/code, ~/dev… and agent folders"] --> BW
-    SH["shell history<br/>zsh, bash, fish, PowerShell"] --> BW
-    BW(["builderwrapped<br/>timestamps, counts, sizes<br/>never prompt or code text"]) --> OUT["~/builderwrapped/<br/>story .html · sheets .svg · numbers .json"]
-  end
-  OUT --> BR["your browser:<br/>save sheets as PNG or video,<br/>post them yourself"]
-```
+<p align="center"><img alt="builderwrapped reads Claude Code, Codex, OpenCode, your git repos and shell history on your computer, keeps only timestamps, counts and sizes, writes a story, sheets and numbers to ~/builderwrapped, and opens the story in your browser. No network calls." src=".github/assets/how-it-works.svg" width="900"></p>
 
 Using Claude Code, Codex, OpenCode or Cursor? Add the skill with
 `npx skills add thecloudranger/builderwrapped` and ask your agent what your year looked
