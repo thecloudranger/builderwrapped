@@ -116,7 +116,7 @@
     "sites.alive": "لسا شغّال",
     "sites.comebacks": "أكثر عدد مرات رجعت فيها لنفس الريبو",
     "sites.list": "أنشط الريبوهات عندك",
-    "sites.list_note": "لكل شهر، عدد الأيام اللي سويت فيها Commit",
+    "sites.list_note": "عدد الايام الي سويت فيها commits لكل شهر",
     "sites.days_short": "%d",
     "sites.gap": "%d يوم",
     "sites.letters": "أ,ب,ج,د,هـ,و,ز,ح",
