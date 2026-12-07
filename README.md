@@ -53,10 +53,50 @@ irm https://builderwrapped.com/install.ps1 | iex
 
 Then run `builderwrapped`. It reads your year, draws the story and opens it in your browser.
 
+```mermaid
+flowchart LR
+  subgraph machine["On your computer (no network calls)"]
+    direction LR
+    CC["Claude Code<br/>~/.claude"] --> BW
+    CX["Codex<br/>~/.codex"] --> BW
+    OC["OpenCode<br/>~/.local/share/opencode"] --> BW
+    GIT["git repos<br/>~/code, ~/dev… and agent folders"] --> BW
+    SH["shell history<br/>zsh, bash, fish, PowerShell"] --> BW
+    BW(["builderwrapped<br/>timestamps, counts, sizes<br/>never prompt or code text"]) --> OUT["~/builderwrapped/<br/>story .html · sheets .svg · numbers .json"]
+  end
+  OUT --> BR["your browser:<br/>save sheets as PNG or video,<br/>post them yourself"]
+```
+
 Using Claude Code, Codex, OpenCode or Cursor? Add the skill with
 `npx skills add thecloudranger/builderwrapped` and ask your agent what your year looked
-like ([more](#ask-your-agent)). `builderwrapped --help` lists everything else.
-`builderwrapped scan --json` prints the numbers without drawing anything.
+like ([more](#ask-your-agent)).
+
+## Usage
+
+| You want | Run |
+|---|---|
+| Your year, drawn | `builderwrapped` |
+| Commits look low (repos outside `~/code`, `~/dev`, `~/projects` and similar) | `builderwrapped --roots ~/work,~/clients` |
+| Your name on the cards | `builderwrapped --handle @you` |
+| A Friday-Saturday weekend (guessed from your time zone) | `builderwrapped --weekend fri-sat` |
+| Another computer in the same year | run it there, copy its `builderwrapped-2026.json` here, then `builderwrapped --add builderwrapped-2026.json` |
+| Different paper | `builderwrapped --stock riso` (`mixed`, `cyanotype`, `whiteprint`, `riso`, `night`) |
+| Another language | `builderwrapped --lang ar` (`ar`, `ja`, `ko`, `zh`) |
+| Just the numbers | `builderwrapped scan --json` |
+| Something looks off | `builderwrapped --debug` (a log with counts and errors, no prompt text) |
+
+It writes to `~/builderwrapped/` (change it with `--out`):
+
+```
+builderwrapped-2026.html   your story, with every sheet
+builderwrapped-2026.json   the numbers
+builderwrapped-2026/       each sheet as an SVG
+```
+
+Other options: `--year`, `--no-open`, `--plain`, `--machine`, `--home`. `builderwrapped help`
+shows all of them.
+
+## Platforms
 
 Builds cover macOS, Linux and Windows on amd64 and arm64. The Linux binaries are static, so
 they run on Android in Termux too. Both install scripts check each download against the
