@@ -154,10 +154,7 @@ func wrapCmd(args []string) {
 	handle := fs.String("handle", "", "name on the title strip (default: your GitHub user from git config)")
 	plain := fs.Bool("plain", false, "plain text output, no colors or animation")
 	stock := fs.String("stock", "mixed", "paper for the sheets: "+strings.Join(render.Stocks(), ", "))
-	// Languages are built and tested but held back until after launch: the flag
-	// comes back in one line. Until then the cards are English.
-	lang := new(string)
-	*lang = "en"
+	lang := fs.String("lang", "en", "language on the cards: "+strings.Join(render.Langs(), ", ")+". English is the default; check the layout of any other")
 	weekend := fs.String("weekend", render.WeekendFor(localZone()), "your weekend, for the share of work done on weekends: "+strings.Join(render.Weekends(), ", ")+", guessed from your time zone")
 	machine := fs.String("machine", "", `name for this computer in a merged year (default: "Mac", "Linux", "Android (Termux)"...)`)
 	var adds files
@@ -295,6 +292,7 @@ Next steps
   Another computer       run it there, copy its builderwrapped-%[1]d.json here, then
                          builderwrapped --add builderwrapped-%[1]d.json
   Different paper        builderwrapped --stock riso
+  Another language       builderwrapped --lang ar   (ar, ja, ko, zh)
   Just the numbers       builderwrapped scan --json
   Something looks off    builderwrapped --debug
                          (saves a log with counts and errors, no prompt text)

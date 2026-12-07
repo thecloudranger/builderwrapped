@@ -30,6 +30,24 @@ The golden test compares every sheet byte for byte. If you change a card, run it
 
 To see a sheet as it looks once its animation has finished, add `style="--t:9s;--play:paused"` to the root `<svg>` element.
 
+## Adding a language
+
+The cards come in English, Arabic, Japanese, Korean and Simplified Chinese (`--lang ar`). Every word on them comes from one file per language in `internal/render/locales/`, so a new language is mostly one file. Russian, Hindi, Hinglish, Malay or anything else is welcome.
+
+1. Copy `en.json` to `<code>.json` and translate the `strings`. Write the way builders in that language post about their work: if people say "commit" or "prompt" in English, keep it. Leave every `%s` and `%d` in place, in the order the sentence needs (`%[2]d` picks the second value).
+2. Plural keys ending in `.one` are optional for languages without a singular form.
+3. If the script isn't Latin, add its fonts. Pick an OFL font from [google/fonts](https://github.com/google/fonts), put the full font in `tools/fonts/src/`, add its faces to `SOURCES` in `tools/fonts/locales.py`, list them under `fonts` in your file, and run the script (see [tools/fonts/README.md](tools/fonts/README.md)). It cuts each font down to the characters your file uses. Right-to-left languages also get a table of letter widths, so the cards can measure text.
+4. Draw the demo year in your language and look at every card:
+
+   ```sh
+   go run ./tools/demo /tmp/bw-<code> <code>
+   ```
+
+   Long words are where layouts break: the diary headline, the facts row, the title strip and the trade names on What exploded. Shorten the wording before asking for a layout change.
+5. `go test ./internal/render` checks that your file has every English key, the same placeholders, and fonts that exist, and that every card draws.
+
+In the pull request, attach a screenshot of every card, and say whether you're a native speaker.
+
 ## Pull requests
 
 - One change per pull request, with a test when the change has logic in it.
