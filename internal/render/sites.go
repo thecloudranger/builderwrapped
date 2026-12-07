@@ -117,7 +117,14 @@ func Sites(st *scan.Stats, o Opts) string {
 	for i, f := range figs {
 		x := margin + i*295
 		start(x, 604, 74, "display", 900, f.value)
-		start(x, 640, 24, "body", 400, f.label)
+		// A label gets two lines in its column; a longer one is set smaller until it fits.
+		colW, size := 280, 24
+		for size > 16 && len(wrapWords(f.label, colW*19/(size*10))) > 2 {
+			size -= 2
+		}
+		for j, line := range wrapWords(f.label, colW*19/(size*10)) {
+			start(x, 640+j*size*6/5, size, "body", 400, line)
+		}
 	}
 	s.line(margin, 676, W-margin, 676, 2)
 
