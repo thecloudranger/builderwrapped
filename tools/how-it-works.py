@@ -62,4 +62,4 @@ a(f'<text class="t" x="{bx+18}" y="{by+66}">your browser</text>')
 for j,l in enumerate(["Save the sheets you like","as PNG or video.","Post them yourself:","nothing is posted for you."]):
     a(f'<text class="b" x="{bx+18}" y="{by+96+j*20}" style="font-size:14.5px">{l}</text>')
 a('</svg>')
-pathlib.Path(__file__).resolve().parents[1]/".github/assets/how-it-works.svg".write_text("".join(o))
+(pathlib.Path(__file__).resolve().parents[1]/".github/assets/how-it-works.svg").write_text("".join(o))
