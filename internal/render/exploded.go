@@ -28,10 +28,10 @@ func Exploded(st *scan.Stats, o Opts) string {
 	s.factGrid(top+140, 3, map[int][]string{1: {"rm -rf", "reset --hard", "push --force"}}, []fact{
 		{commaInt(st.ReposStarted - st.ReposAlive), l.n("exploded.quiet", st.ReposStarted, commaInt(st.ReposStarted))},
 		{commaInt(w.RiskyCommands), ""}, // labelled with the commands themselves, below
-		{commaInt(w.UsageLimits), l.t("exploded.limits")},
-		{commaInt(w.Vented), l.t("exploded.vented")},
-		{commaInt(afterMidnight(st)), l.t("exploded.midnight")},
-		{commaInt(w.NodeModules), l.t("exploded.node_modules")},
+		{commaInt(w.UsageLimits), l.n("exploded.limits", w.UsageLimits)},
+		{commaInt(w.Vented), l.n("exploded.vented", w.Vented)},
+		{commaInt(afterMidnight(st)), l.n("exploded.midnight", afterMidnight(st))},
+		{commaInt(w.NodeModules), l.n("exploded.node_modules", w.NodeModules)},
 	})
 	// The verdict sits a fixed distance above the title strip, so a two-line caption
 	// or two-line labels can never push the trade names into the strip.

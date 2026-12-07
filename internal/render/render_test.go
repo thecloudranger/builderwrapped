@@ -361,3 +361,32 @@ func TestEveryLocaleDraws(t *testing.T) {
 		}
 	}
 }
+
+func TestWeekendFollowsTheWorkingWeek(t *testing.T) {
+	st := fixture()
+	// 2026-12-04 is a Friday, 2026-12-06 a Sunday.
+	st.Days = map[string]int{"2026-12-04": 30, "2026-12-06": 10, "2026-12-07": 60}
+	for i := 0; i < 14; i++ {
+		st.Days[fmt.Sprintf("2026-03-%02d", i+2)] += 0
+	}
+	if svg := Shifts(st, Opts{}); !strings.Contains(svg, ">10%<") {
+		t.Errorf("sat-sun: want 10%% (Sunday only)")
+	}
+	if svg := Shifts(st, Opts{Weekend: "fri-sat"}); !strings.Contains(svg, ">30%<") {
+		t.Errorf("fri-sat: want 30%% (Friday only)")
+	}
+	if WeekendFor("Asia/Riyadh") != "fri-sat" || WeekendFor("Asia/Dubai") != "sat-sun" || WeekendFor("") != "sat-sun" {
+		t.Error("WeekendFor: Riyadh is Fri-Sat, Dubai and unknown are Sat-Sun")
+	}
+}
+
+func TestCountsOfOneAreSingular(t *testing.T) {
+	st := fixture()
+	st.Exploded.NodeModules, st.Exploded.UsageLimits, st.Exploded.Vented = 1, 1, 1
+	svg := Exploded(st, Opts{})
+	for _, want := range []string{">repo still carrying", ">usage limit hit", ">prompt where you"} {
+		if !strings.Contains(svg, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+}

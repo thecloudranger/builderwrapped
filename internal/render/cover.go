@@ -18,7 +18,7 @@ func Cover(st *scan.Stats, o Opts) string {
 	s.lockup(margin, 118, 36, st.Year)
 	// The number and what it counts sit on one baseline: "4,955 prompts". The word is a
 	// separate text placed after the number, so right-to-left words can't jump ahead of it.
-	n, word := commaInt(st.Prompts), l.t("cover.prompts")
+	n, word := commaInt(st.Prompts), l.n("cover.prompts", st.Prompts)
 	wordW := int(ems(word, .4) * 46)
 	size := heroFit(n, split-margin-24, wordW)
 	s.f(`<text x="%d" y="%d" class="display hero" font-size="%d" font-weight="900">%s</text>`, margin-4, 316, size, n)
@@ -30,7 +30,7 @@ func Cover(st *scan.Stats, o Opts) string {
 
 	// The rest of the year as a row of facts, each number over its label.
 	type item struct{ value, label string }
-	facts := []item{{commaInt(st.Commits), l.t("cover.commits")}, {fmt.Sprint(st.ReposStarted), l.n("cover.new_repos", st.ReposStarted)}}
+	facts := []item{{commaInt(st.Commits), l.n("cover.commits", st.Commits)}, {fmt.Sprint(st.ReposStarted), l.n("cover.new_repos", st.ReposStarted)}}
 	switch n := len(st.Machines); {
 	case n > 1:
 		facts = append(facts, item{fmt.Sprint(n), l.t("cover.machines")})

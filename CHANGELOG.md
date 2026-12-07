@@ -9,6 +9,26 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+### Added
+
+- `--help` explains how to start: the one command to run, what to try next (`--roots`,
+  `--handle`, `--add`, `--debug`) and where the story is written. `builderwrapped help`
+  prints the same.
+- `--weekend` (sat-sun, fri-sat, thu-fri, fri, sun) sets which days count as the
+  weekend on the shift log. It's guessed from your time zone, so Saudi Arabia and most of
+  the Gulf get Friday and Saturday.
+
+### Fixed
+
+- Repos outside the usual folders are found when a coding agent ran in them. The folder
+  paths come from Claude Code's prompt log and settings and from Codex sessions; no
+  prompt text is read. On a work laptop with repos in another folder, commits were
+  close to zero.
+- Counts of one read in the singular: "1 prompt typed after midnight", "1 repo still
+  carrying node_modules", "1 usage limit hit".
+- A month with no agent logs is labelled "rebuilt: no agent logs" instead of "rebuilt:
+  transcripts deleted", which was wrong for months before you used an agent at all.
+
 ### Changed
 
 - The skill no longer installs builderwrapped. If it isn't on the PATH, the skill stops

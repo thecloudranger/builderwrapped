@@ -75,7 +75,7 @@
     "plumbing.caption": "次提交，从%s开始，新建 %d 个仓库",
     "plumbing.caption_none": "今年的提交",
     "plumbing.measured": "实测",
-    "plumbing.rebuilt": "重建：对话记录已删除",
+    "plumbing.rebuilt": "重建：没有智能体日志",
     "plumbing.prompts": "提示词",
     "plumbing.tooltip": "%s：%d 次提交（%s）",
     "conf.measured": "实测",

@@ -75,7 +75,7 @@
     "plumbing.caption": "commit من %s، في %d ريبو جديد",
     "plumbing.caption_none": "commits هالسنة",
     "plumbing.measured": "مقاس",
-    "plumbing.rebuilt": "معاد بناؤه: المحادثات انحذفت",
+    "plumbing.rebuilt": "معاد بناؤه: ما فيه سجلات للوكيل",
     "plumbing.prompts": "برومبتات",
     "plumbing.tooltip": "%s: %d commit (%s)",
     "conf.measured": "مقاس",

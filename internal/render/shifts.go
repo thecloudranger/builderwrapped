@@ -21,6 +21,37 @@ func weekdayLoad(st *scan.Stats) (load [7]int, total int) {
 	return load, total
 }
 
+// Weekends, by name: Monday is 0. "fri-sat" is the working week in Saudi Arabia,
+// most of the Gulf, Egypt, Jordan and Israel; "sat-sun" nearly everywhere else.
+var weekends = map[string][]int{"sat-sun": {5, 6}, "fri-sat": {4, 5}, "thu-fri": {3, 4}, "fri": {4}, "sun": {6}}
+
+// Weekends lists the names --weekend accepts.
+func Weekends() []string { return []string{"sat-sun", "fri-sat", "thu-fri", "fri", "sun"} }
+
+// WeekendDays returns the weekend's days, Monday = 0; unknown or empty is Saturday and Sunday.
+func WeekendDays(name string) []int {
+	if d, ok := weekends[name]; ok {
+		return d
+	}
+	return weekends["sat-sun"]
+}
+
+// fridaySaturday: time zones whose weekend is Friday and Saturday.
+var fridaySaturday = map[string]bool{
+	"Asia/Riyadh": true, "Asia/Kuwait": true, "Asia/Qatar": true, "Asia/Bahrain": true,
+	"Asia/Muscat": true, "Asia/Baghdad": true, "Asia/Amman": true, "Asia/Aden": true,
+	"Asia/Damascus": true, "Asia/Jerusalem": true, "Asia/Tel_Aviv": true, "Asia/Dhaka": true,
+	"Africa/Cairo": true, "Africa/Algiers": true, "Africa/Tripoli": true, "Africa/Khartoum": true,
+}
+
+// WeekendFor guesses the weekend from an IANA time zone name such as "Asia/Riyadh".
+func WeekendFor(zone string) string {
+	if fridaySaturday[zone] {
+		return "fri-sat"
+	}
+	return "sat-sun"
+}
+
 // shiftsReady: the week only says something once there are a few weeks of work in it.
 func shiftsReady(st *scan.Stats) bool {
 	_, total := weekdayLoad(st)
@@ -74,7 +105,11 @@ func Shifts(st *scan.Stats, o Opts) string {
 	s.line(margin, base, W-margin, base, 2)
 
 	l := s.loc
-	weekend := fact{pct(load[5]+load[6], total), l.t("shifts.weekend")}
+	wk := 0
+	for _, d := range WeekendDays(o.Weekend) {
+		wk += load[d]
+	}
+	weekend := fact{pct(wk, total), l.t("shifts.weekend")}
 	hour, night := fact{"—", l.t("shifts.hour_none")}, fact{"—", l.t("shifts.night_none")}
 	if st.Prompts > 0 {
 		peak := 0

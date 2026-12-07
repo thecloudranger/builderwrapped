@@ -18,6 +18,7 @@ type Opts struct {
 	// (README, wall). The story inlines them once in its <head> instead.
 	EmbedFonts bool
 	Lang       string // locale code, one of Langs(); "" is English
+	Weekend    string // one of Weekends(); "" is Saturday and Sunday
 }
 
 // Sheet geometry, in SVG user units (1 unit = 1 px at 1080×1350).
