@@ -8,5 +8,6 @@ dist/
 builderwrapped-*.html
 *.png
 !site/og.png
+!.github/assets/*.png
 tools/fonts/src/
 .venv/
