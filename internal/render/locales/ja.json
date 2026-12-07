@@ -119,6 +119,7 @@
     "sites.list_note": "月ごとのコミットのあった日数",
     "sites.days_short": "%d日",
     "sites.gap": "%d日",
+    "sites.letters": "A,B,C,D,E,F,G,H",
     "sites.alias": "リポジトリ%s",
     "sites.more": "ほか%s個のリポジトリにも今年コミット",
     "exploded.disk": "締めの日の空き容量（%s GBのディスク）",

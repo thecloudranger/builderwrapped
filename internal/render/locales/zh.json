@@ -119,6 +119,7 @@
     "sites.list_note": "每月有提交的天数",
     "sites.days_short": "%d天",
     "sites.gap": "%d天",
+    "sites.letters": "A,B,C,D,E,F,G,H",
     "sites.alias": "仓库 %s",
     "sites.more": "今年还提交过另外 %s 个仓库",
     "exploded.disk": "收尾当天的剩余空间（%s GB 硬盘）",

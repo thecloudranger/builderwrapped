@@ -107,6 +107,7 @@
     "sites.list_note": "days with commits, each month",
     "sites.days_short": "%dd",
     "sites.gap": "%d DAYS",
+    "sites.letters": "A,B,C,D,E,F,G,H",
     "sites.alias": "repo %s",
     "sites.more": "and %s more repos you committed to this year",
     "sites.more.one": "and %s more repo you committed to this year",
