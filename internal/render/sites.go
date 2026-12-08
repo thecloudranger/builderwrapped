@@ -89,7 +89,7 @@ func Sites(st *scan.Stats, o Opts) string {
 		s.f(`<text x="%d" y="392" class="display hero" font-size="%d" font-weight="900" text-anchor="end">%s</text>`, W-margin+6, numSize, num)
 		s.text(W-margin+6-int(numberEms(num)*numSize)-22, 392, unitSize, "display", 900, unit, `text-anchor="end"`)
 	} else {
-		s.f(`<text x="%d" y="392" class="display hero" font-size="%d" font-weight="900">%s<tspan dx="22" font-size="%d">%s</tspan></text>`,
+		s.f(`<text x="%d" y="392" class="display hero" font-size="%d" font-weight="900">%s<tspan dx="22" font-size="%d" letter-spacing=".01em">%s</tspan></text>`,
 			margin-6, numSize, num, unitSize, html.EscapeString(unit))
 	}
 	numW := int(numberEms(num)*numSize) + 22 + int(ems(unit, .4)*unitSize)
@@ -139,6 +139,7 @@ func Sites(st *scan.Stats, o Opts) string {
 		}
 		return x
 	}
+	end(W-margin, 754, 20, "display", 700, l.t("sites.total"), `opacity=".8"`)
 	for k := 0; k < 12; k++ {
 		s.text(cell(k)+cw/2, 754, 20, "display", 700, l.list("months.letters", k), `text-anchor="middle"`, `opacity=".8"`)
 	}

@@ -118,6 +118,7 @@
     "sites.list": "أنشط الريبوهات عندك",
     "sites.list_note": "عدد الايام الي سويت فيها commits لكل شهر",
     "sites.days_short": "%d",
+    "sites.total": "المجموع",
     "sites.gap": "%d يوم",
     "sites.letters": "أ,ب,ج,د,هـ,و,ز,ح",
     "sites.alias": "ريبو %s",

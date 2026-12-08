@@ -118,6 +118,7 @@
     "sites.list": "よく触ったリポジトリ",
     "sites.list_note": "月ごとのコミットのあった日数",
     "sites.days_short": "%d日",
+    "sites.total": "合計",
     "sites.gap": "%d日",
     "sites.letters": "A,B,C,D,E,F,G,H",
     "sites.alias": "リポジトリ%s",
