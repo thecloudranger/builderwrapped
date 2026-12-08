@@ -5,6 +5,7 @@
 (() => {
   const FPS = 30, SETTLED = 3.4;   // every sheet's animation is done by 3.4 s
   const ALONE = 5, IN_SET = 4;     // seconds per sheet: on its own, and in the set video
+  const INTRO = 2.6, OUTRO = 3.6;  // seconds of title before the set video, and of logo after it
   const POST = [1080, 1350], STORY = [1080, 1920];
   const page = document.querySelector("main").dataset;
   const fontCSS = document.getElementById("fonts").textContent;
@@ -28,7 +29,7 @@
       await navigator.share({ files: [file], text: page.post });
     },
     async "set-video"(_, at, progress) {
-      download(await video(sheets(), at === "story" ? STORY : POST, IN_SET, progress), `builderwrapped-${page.year}${at === "story" ? "-story" : ""}.mp4`);
+      download(await video(sheets(), at === "story" ? STORY : POST, IN_SET, progress, true), `builderwrapped-${page.year}${at === "story" ? "-story" : ""}.mp4`);
     },
     async "set-pdf"(_, __, progress) {
       const pages = [];
@@ -38,13 +39,26 @@
       }
       download(new Blob([pdf(pages, POST)], { type: "application/pdf" }), `builderwrapped-${page.year}-carousel.pdf`);
     },
-    async "set-x"() {
-      // X takes four images: the cover and the three sheets that say the most.
-      const pick = ["cover", "vibes", "bom", "exploded"];
-      const chosen = sheets().filter(s => pick.some(id => s.classList.contains("sheet-" + id))).slice(0, 4);
-      for (const [i, svg] of chosen.entries()) download(await png(svg, dims(svg, "post")), `builderwrapped-${page.year}-x-${i + 1}.png`);
+    async "set-png"(_, at, progress) {
+      // Every sheet in the set as its own PNG, numbered in order; the person picks what to post.
+      const set = sheets();
+      for (const [i, svg] of set.entries()) {
+        progress(Math.round(100 * i / set.length));
+        download(await png(svg, dims(svg, at)), `builderwrapped-${page.year}-${i}-${id(svg)}${at === "story" ? "-story" : ""}.png`);
+      }
     },
   };
+
+  document.querySelectorAll("[data-copy]").forEach(b => b.addEventListener("click", async () => {
+    const box = document.getElementById(b.dataset.copy), note = b.nextElementSibling;
+    try {
+      await navigator.clipboard.writeText(box.value);
+      note.textContent = "Copied. Paste it with your video or images.";
+    } catch {
+      box.select();
+      note.textContent = "Selected. Press Ctrl+C or Cmd+C to copy.";
+    }
+  }));
 
   document.addEventListener("click", async e => {
     const btn = e.target.closest("button[data-act]");
@@ -132,9 +146,106 @@
     return new Uint8Array(await (await new Promise(ok => c.toBlob(ok, "image/jpeg", .92))).arrayBuffer());
   };
 
+  // The title and logo scenes, drawn on the paper of the story page: navy, chalk type,
+  // the hi-vis asterisk. t is seconds into the scene.
+  const ease = x => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
+  const span = (t, a, b) => ease((t - a) / (b - a));
+  function fit(ctx, text, weight, size, family, maxW) {
+    do { ctx.font = `${weight} ${size}px "${family}"`; } while (ctx.measureText(text).width > maxW && (size -= 4) > 20);
+    return size;
+  }
+  // asterisk draws the six-armed mark as three strokes through (x, y), each growing
+  // from the centre in turn, the whole mark turning as it lands.
+  function asterisk(ctx, x, y, r, t, width) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((1 - span(t, 0, 1.1)) * -Math.PI / 3);
+    ctx.strokeStyle = page.accent;
+    ctx.lineWidth = width;
+    for (let k = 0; k < 3; k++) {
+      const g = span(t, k * .16, k * .16 + .5) * r;
+      if (g <= 0) continue;
+      const a = Math.PI / 2 + k * Math.PI / 3;
+      ctx.beginPath();
+      ctx.moveTo(-Math.cos(a) * g, -Math.sin(a) * g);
+      ctx.lineTo(Math.cos(a) * g, Math.sin(a) * g);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function blank(c) {
+    const ctx = c.getContext("2d");
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = page.paper;
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "alphabetic";
+    return ctx;
+  }
+  function intro(c, t) {
+    const ctx = blank(c), w = c.width, cy = c.height / 2 + 40;
+    asterisk(ctx, w / 2, cy - 310, 52, t, 12);
+    ctx.fillStyle = page.ink;
+    ctx.globalAlpha = span(t, .35, .95);
+    const size = fit(ctx, "My year with", 900, 150, "Big Shoulders Display", w * .82);
+    ctx.fillText("My year with", w / 2, cy - 70 + 30 * (1 - span(t, .35, .95)));
+    ctx.globalAlpha = span(t, .6, 1.2);
+    fit(ctx, "AI coding agents", 900, size, "Big Shoulders Display", w * .86);
+    ctx.fillText("AI coding agents", w / 2, cy + size * 1.08 - 70 + 30 * (1 - span(t, .6, 1.2)));
+    // The year, and the handle on a hi-vis tag beside it.
+    const y = cy + size * 1.08 + 70;
+    ctx.globalAlpha = span(t, 1.1, 1.6);
+    ctx.font = '400 40px "Instrument Sans"';
+    const yw = ctx.measureText(page.year).width;
+    let tw = 0, bw = 0;
+    if (page.handle) {
+      ctx.font = '600 38px "Instrument Sans"';
+      tw = ctx.measureText(page.handle).width;
+      bw = tw + 44;
+    }
+    const x0 = w / 2 - (yw + (bw ? 28 + bw : 0)) / 2;
+    ctx.textAlign = "left";
+    ctx.font = '400 40px "Instrument Sans"';
+    ctx.fillStyle = page.ink;
+    ctx.fillText(page.year, x0, y);
+    if (bw) {
+      const bx = x0 + yw + 28;
+      ctx.fillStyle = page.accent;
+      ctx.beginPath();
+      ctx.roundRect(bx, y - 44, bw, 62, 10);
+      ctx.fill();
+      ctx.fillStyle = page.paper;
+      ctx.font = '600 38px "Instrument Sans"';
+      ctx.fillText(page.handle, bx + 22, y);
+    }
+    ctx.textAlign = "center";
+    ctx.globalAlpha = 1;
+  }
+  function outro(c, t) {
+    const ctx = blank(c), w = c.width, cy = c.height / 2 - 10;
+    asterisk(ctx, w / 2, cy - 200, 70, t, 14);
+    ctx.fillStyle = page.ink;
+    const rise = 1 - span(t, .7, 1.3);
+    ctx.globalAlpha = span(t, .7, 1.3);
+    const size = fit(ctx, "builderwrapped", 900, 170, "Big Shoulders Display", w * .82);
+    ctx.fillText("builderwrapped", w / 2, cy + 40 + 24 * rise);
+    const half = ctx.measureText("builderwrapped").width / 2 * span(t, 1.1, 1.6);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = page.accent;
+    ctx.fillRect(w / 2 - half, cy + 40 + size * .22, half * 2, 5);
+    ctx.globalAlpha = span(t, 1.5, 2);
+    fit(ctx, "Get yours from builderwrapped.com", 700, 64, "Big Shoulders Display", w * .86);
+    ctx.fillText("Get yours from builderwrapped.com", w / 2, cy + 40 + size * .22 + 110);
+    ctx.globalAlpha = span(t, 1.8, 2.3) * .8;
+    ctx.fillStyle = page.ink;
+    ctx.font = '400 34px "Instrument Sans"';
+    ctx.fillText("Free and open source. Runs on your laptop.", w / 2, cy + 40 + size * .22 + 180);
+    ctx.globalAlpha = 1;
+  }
+
   // video encodes each sheet in turn for `seconds`, its animation and then a hold on
   // the finished sheet, as H.264 in an MP4. Each sheet starts on a keyframe.
-  async function video(svgs, size, seconds, progress) {
+  async function video(svgs, size, seconds, progress, bookends = false) {
     if (!("VideoEncoder" in window)) throw new Error("Video needs a newer browser");
     await document.fonts.ready;
     const c = canvas(size);
@@ -152,8 +263,27 @@
       error(e) { failed = e; },
     });
     enc.configure(config);
-    const per = FPS * seconds, total = per * svgs.length;
+    const per = FPS * seconds;
+    const scenes = bookends ? [Math.round(FPS * INTRO), Math.round(FPS * OUTRO)] : [0, 0];
+    const total = per * svgs.length + scenes[0] + scenes[1];
     let i = 0;
+    // A scene drawn straight onto the canvas: the title before the sheets, the logo after.
+    const scene = async (draw, frames) => {
+      for (let f = 0; f < frames; f++, i++) {
+        draw(c, f / FPS);
+        const vf = new VideoFrame(c, { timestamp: Math.round(i * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+        enc.encode(vf, { keyFrame: f === 0 || f % (2 * FPS) === 0 });
+        vf.close();
+        if (failed) throw failed;
+        progress(Math.round(100 * i / total));
+        while (enc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 5));
+      }
+    };
+    if (bookends) {
+      await document.fonts.load('900 100px "Big Shoulders Display"');
+      await document.fonts.load('400 40px "Instrument Sans"');
+      await scene(intro, scenes[0]);
+    }
     for (const svg of svgs) {
       const src = source(svg);
       for (let f = 0; f < per; f++, i++) {
@@ -167,6 +297,7 @@
         while (enc.encodeQueueSize > 8) await new Promise(r => setTimeout(r, 5));
       }
     }
+    if (bookends) await scene(outro, scenes[1]);
     await enc.flush();
     enc.close();
     return new Blob([mp4(chunks, avcC, c.width, c.height, FPS)], { type: "video/mp4" });
