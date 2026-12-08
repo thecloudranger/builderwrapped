@@ -33,7 +33,8 @@ func pages() []page {
 			m := st.Materials
 			return m.Code+m.Docs+m.Data+m.Media > 0
 		}},
-		{"sites", "The sites", Sites, func(st *scan.Stats) bool { return len(st.Machines) > 1 }},
+		{"sites", "The sites", Sites, sitesReady},
+		{"machines", "The machines", Machines, func(st *scan.Stats) bool { return len(st.Machines) > 1 }},
 		{"exploded", "What exploded", Exploded, func(*scan.Stats) bool { return true }},
 	}
 }
@@ -136,7 +137,11 @@ func Story(st *scan.Stats, o Opts) string {
   button:disabled{opacity:.6;cursor:progress}
   .group{display:flex;gap:6px;align-items:center}
   .plate{display:grid;gap:14px;justify-items:center}
-  .tools{display:flex;gap:8px}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
+  .tools label{display:flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+  .sheet[hidden]{display:none}
+  .plate.out .sheet{opacity:.3}
+  .plate.out [data-act]{display:none}
   main{display:grid;gap:56px;justify-items:center;padding:40px 24px 96px}
   .sheet{width:min(92vw,calc(88vh*1080/1350));height:auto;display:block;box-shadow:0 30px 70px rgba(0,0,0,.45)}
   .sheet-cover{width:min(92vw,1100px)}
@@ -168,10 +173,29 @@ func Story(st *scan.Stats, o Opts) string {
 			ids = append(ids, p.id)
 		}
 	}
+	wait := func(svg string) string { return strings.Replace(svg, `class="sheet `, `class="wait sheet `, 1) }
 	for i, svg := range append([]string{Cover(st, o)}, Sheets(st, o)...) {
-		// Hold each sheet's animation until it scrolls into view.
-		fmt.Fprintf(&b, `<figure class="plate" data-name="builderwrapped-%d-%s">%s<div class="tools"><button data-act="png">Save PNG</button><button data-act="video">Save video</button><button data-act="share" hidden>Share</button></div></figure>`+"\n",
-			st.Year, ids[i], strings.Replace(svg, `class="sheet `, `class="wait sheet `, 1))
+		// Hold each sheet's animation until it scrolls into view. The sites sheet comes
+		// twice, with repo names and without; the page shows one and exports that one.
+		extra := ""
+		if ids[i] == "sites" && hasRepoNames(st) {
+			alt := o
+			alt.RepoNames = !o.RepoNames
+			other := strings.Replace(wait(alt.sitesSVG(st)), "<svg ", "<svg hidden ", 1)
+			svg += other
+			if !o.RepoNames { // the named one is the second
+				svg = strings.Replace(svg, `<svg hidden `, `<svg hidden data-names `, 1)
+			} else {
+				svg = strings.Replace(svg, `<svg `, `<svg data-names `, 1)
+			}
+			checked := ""
+			if o.RepoNames {
+				checked = " checked"
+			}
+			extra = `<label><input type="checkbox" data-names-toggle` + checked + `> Show repo names</label>`
+		}
+		fmt.Fprintf(&b, `<figure class="plate" data-id="%[2]s" data-name="builderwrapped-%[1]d-%[2]s">%[3]s<div class="tools"><label><input type="checkbox" data-in-set checked> In the set</label>%[4]s<button data-act="png">Save PNG</button><button data-act="video">Save video</button><button data-act="share" hidden>Share</button></div></figure>`+"\n",
+			st.Year, ids[i], wait(svg), extra)
 	}
 	writeReceipt(&b, st)
 	b.WriteString(`</main>
@@ -188,6 +212,19 @@ func Story(st *scan.Stats, o Opts) string {
 `)
 	return b.String()
 }
+
+// hasRepoNames is true when the sites sheet can name repos: they were read on this
+// machine, not added from another machine's file.
+func hasRepoNames(st *scan.Stats) bool {
+	for _, s := range st.Sites {
+		if s.Name != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func (o Opts) sitesSVG(st *scan.Stats) string { return Sites(st, o) }
 
 //go:embed export.js
 var exportJS string

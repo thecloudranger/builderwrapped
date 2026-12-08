@@ -68,7 +68,9 @@ like ([more](#ask-your-agent)).
 | Your name on the cards | `builderwrapped --handle @you` |
 | A Friday-Saturday weekend (guessed from your time zone) | `builderwrapped --weekend fri-sat` |
 | Another computer in the same year | run it there, copy its `builderwrapped-2026.json` here, then `builderwrapped --add builderwrapped-2026.json` |
-| Different paper | `builderwrapped --stock riso` (`mixed`, `cyanotype`, `whiteprint`, `riso`, `night`) |
+| Different paper | `builderwrapped --stock riso` (`mixed`, `cyanotype`, `whiteprint`, `riso`, `night`, `kraft`) |
+| Name your repos on the sites card | `builderwrapped --repo-names`, or tick "Show repo names" on the story page. Off by default: the card says repo A, repo B, and names are never saved to the year's file |
+| Leave a card out of the set | untick "In the set" under it on the story page; the set video, carousel and images skip it and the rest renumber |
 | Another language | `builderwrapped --lang ar` (`ar`, `ja`, `ko`, `zh`) |
 | Just the numbers | `builderwrapped scan --json` |
 | Something looks off | `builderwrapped --debug` (a log with counts and errors, no prompt text) |

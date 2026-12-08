@@ -18,6 +18,16 @@ type Ledger struct {
 	LaunchDays []string       `json:"launch_days"` // dates a harness was started from the shell
 	Commits    []CommitFact   `json:"commits"`
 	Repos      []RepoFact     `json:"repos"` // repos whose first commit is in the year
+	Sites      []SiteFact     `json:"sites,omitempty"`
+}
+
+// SiteFact is one repo you committed to in the year: a hash of its first commit and
+// the dates of your commits there. Name is its folder name, kept in memory for the
+// sheets drawn on this machine and never saved, so a merged year shows no names.
+type SiteFact struct {
+	Root string   `json:"root"`
+	Name string   `json:"-"`
+	Days []string `json:"days"`
 }
 
 // CommitFact is one of the person's commits in the year.
@@ -142,6 +152,7 @@ func (st *Stats) derive() {
 	}
 	sort.Slice(st.Months, func(i, j int) bool { return st.Months[i].Month < st.Months[j].Month })
 
+	st.Sites = sites(l.Sites, st.Year)
 	st.Days = days
 	st.ActiveDays, st.LongestStreak, st.StreakStart, st.StreakEnd = 0, 0, "", ""
 	st.BusiestDay, st.BusiestDayN, st.FirstActive = "", 0, ""
@@ -256,6 +267,7 @@ func Merge(base *Stats, others ...*Stats) (*Stats, error) {
 		st.Ledger.LaunchDays = append(st.Ledger.LaunchDays, s.Ledger.LaunchDays...)
 		st.Ledger.Commits = append(st.Ledger.Commits, s.Ledger.Commits...)
 		st.Ledger.Repos = append(st.Ledger.Repos, s.Ledger.Repos...)
+		st.Ledger.Sites = append(st.Ledger.Sites, s.Ledger.Sites...)
 	}
 
 	st.Months = nil

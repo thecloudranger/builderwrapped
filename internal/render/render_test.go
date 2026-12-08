@@ -223,24 +223,24 @@ func TestBillOfMaterialsListsMaterialsAndLabour(t *testing.T) {
 	}
 }
 
-func TestSitesAppearsOnlyForSeveralMachines(t *testing.T) {
+func TestMachinesAppearsOnlyForSeveralMachines(t *testing.T) {
 	st := fixture()
-	if strings.Contains(Story(st, Opts{}), "sheet-sites") {
-		t.Error("one machine should get no sites sheet")
+	if strings.Contains(Story(st, Opts{}), "sheet-machines") {
+		t.Error("one machine should get no machines sheet")
 	}
 	st.Machines = []scan.Machine{
 		{Label: "Mac", Prompts: 7000, Commits: 2000, Repos: 80, Harnesses: []string{"Claude Code", "Codex"}},
 		{Label: "Android (Termux)", Prompts: 385, Commits: 152, Repos: 6, Harnesses: []string{"Claude Code"}},
 	}
 	st.SharedCommits = 40
-	svg := Sites(st, Opts{})
+	svg := Machines(st, Opts{})
 	for _, want := range []string{">2<", "machines, one builder", "Android (Termux)", ">7,000<", ">152<", "6 repos", "40 commits", "6 of 7"} {
 		if !strings.Contains(svg, want) {
-			t.Errorf("sites sheet missing %q", want)
+			t.Errorf("machines sheet missing %q", want)
 		}
 	}
 	if !strings.Contains(Exploded(st, Opts{}), "7 of 7") {
-		t.Error("what exploded should be the last of seven with a sites sheet")
+		t.Error("what exploded should be the last of seven with a machines sheet")
 	}
 }
 
@@ -292,7 +292,7 @@ func TestSitesNote(t *testing.T) {
 	st := fixture()
 	st.Machines = []scan.Machine{{Label: "a"}, {Label: "b"}}
 	st.SharedCommits = 1
-	if got := Sites(st, Opts{}); !strings.Contains(got, "1 commit was on both") || !strings.Contains(got, "counts once.") {
+	if got := Machines(st, Opts{}); !strings.Contains(got, "1 commit was on both") || !strings.Contains(got, "counts once.") {
 		t.Error("two-machine note wrong")
 	}
 }
@@ -387,6 +387,52 @@ func TestCountsOfOneAreSingular(t *testing.T) {
 	for _, want := range []string{">repo still carrying", ">usage limit hit", ">prompt where you"} {
 		if !strings.Contains(svg, want) {
 			t.Errorf("missing %q", want)
+		}
+	}
+}
+
+func sitesFixture() *scan.Stats {
+	st := fixture()
+	st.Sites = []scan.Site{
+		{Name: "client-app", Days: 9, Months: [12]int{9: 4, 10: 5}, Lull: 3},
+		{Name: "side-project", Days: 6, Months: [12]int{1: 2, 2: 2, 9: 2}, Lull: 150, LullFrom: "2026-03-10", LullTo: "2026-08-07", Comebacks: 2},
+		{Name: "dotfiles", Days: 3, Months: [12]int{4: 3}, Lull: 2},
+	}
+	return st
+}
+
+func TestSitesHidesRepoNamesUnlessAsked(t *testing.T) {
+	st := sitesFixture()
+	svg := Sites(st, Opts{})
+	for _, want := range []string{"You kept coming back.", ">150<", "repo A", "repo B", "150 DAYS", "2×", "6 of 7"} {
+		if !strings.Contains(svg, want) {
+			t.Errorf("sites sheet missing %q", want)
+		}
+	}
+	if strings.Contains(svg, "client-app") {
+		t.Error("repo names must not appear unless RepoNames is set")
+	}
+	if !strings.Contains(Sites(st, Opts{RepoNames: true}), "side-project") {
+		t.Error("RepoNames should name the repos")
+	}
+	if !strings.Contains(Exploded(st, Opts{}), "7 of 7") {
+		t.Error("what exploded should stay last, after the sites sheet")
+	}
+}
+
+func TestSitesNeedsAComeback(t *testing.T) {
+	st := sitesFixture()
+	st.Sites[1].Lull = 10
+	if strings.Contains(Story(st, Opts{}), "sheet-sites") {
+		t.Error("no break of two weeks or more: no sites sheet")
+	}
+}
+
+func TestStoryLetsSheetsLeaveTheSet(t *testing.T) {
+	page := Story(sitesFixture(), Opts{})
+	for _, want := range []string{"data-in-set", "data-names-toggle", `data-sheet-of="{n} of {of}"`, "<svg hidden data-names "} {
+		if !strings.Contains(page, want) {
+			t.Errorf("story page missing %q", want)
 		}
 	}
 }

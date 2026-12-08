@@ -9,7 +9,39 @@
   const POST = [1080, 1350], STORY = [1080, 1920];
   const page = document.querySelector("main").dataset;
   const fontCSS = document.getElementById("fonts").textContent;
-  const sheets = () => [...document.querySelectorAll("main svg.sheet")];
+  // The set is the plates ticked "In the set", each showing one sheet.
+  const plates = () => [...document.querySelectorAll("main .plate")];
+  const shown = plate => plate.querySelector("svg.sheet:not([hidden])");
+  const sheets = () => plates().filter(p => p.querySelector("[data-in-set]").checked).map(shown);
+
+  // Number the sheets in the set 1 to N (the cover is 0), in every copy of each sheet,
+  // so what is saved always says how many sheets were posted. Left-out sheets show a dash.
+  const saved = JSON.parse(localStorage.getItem(`bw-${page.year}-set`) || "{}");
+  function renumber() {
+    const set = plates().filter(p => p.querySelector("[data-in-set]").checked && p.dataset.id !== "cover");
+    for (const p of plates()) {
+      const inSet = p.querySelector("[data-in-set]").checked;
+      p.classList.toggle("out", !inSet);
+      const n = p.dataset.id === "cover" ? 0 : set.indexOf(p) + 1;
+      p.querySelectorAll("[data-sheet-of]").forEach(t => {
+        t.textContent = inSet ? t.dataset.sheetOf.replace("{n}", n).replace("{of}", set.length) : "–";
+      });
+    }
+  }
+  for (const p of plates()) {
+    const box = p.querySelector("[data-in-set]");
+    if (saved[p.dataset.id] === false) box.checked = false;
+    box.addEventListener("change", () => {
+      saved[p.dataset.id] = box.checked;
+      localStorage.setItem(`bw-${page.year}-set`, JSON.stringify(saved));
+      renumber();
+    });
+    const names = p.querySelector("[data-names-toggle]");
+    names?.addEventListener("change", () => {
+      p.querySelectorAll("svg.sheet").forEach(s => s.toggleAttribute("hidden", s.hasAttribute("data-names") !== names.checked));
+    });
+  }
+  renumber();
   let size = "post";
 
   document.querySelectorAll("[data-size]").forEach(b => b.addEventListener("click", () => {
@@ -63,7 +95,7 @@
   document.addEventListener("click", async e => {
     const btn = e.target.closest("button[data-act]");
     if (!btn || btn.disabled) return;
-    const svg = btn.closest(".plate")?.querySelector("svg");
+    const plate = btn.closest(".plate"), svg = plate && shown(plate);
     const label = btn.textContent, at = size;
     btn.disabled = true;
     try {

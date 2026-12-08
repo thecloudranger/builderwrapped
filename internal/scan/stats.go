@@ -73,6 +73,7 @@ type Stats struct {
 	Commits      int            `json:"commits"`
 	ReposStarted int            `json:"repos_started"`
 	ReposAlive   int            `json:"repos_alive"` // started this year, commit in the last 30 days
+	Sites        []Site         `json:"-"`           // repos you committed to, busiest first; see sites.go
 	Launches     map[string]int `json:"launches"`
 	Harness      string         `json:"harness_of_the_year"`
 
@@ -175,7 +176,7 @@ func Run(o Options) (*Stats, error) {
 	o.start("Git repos")
 	g := <-gitCh
 	st.add(o, g.src)
-	st.Ledger.Commits, st.Ledger.Repos = g.res.Commits, g.res.Repos
+	st.Ledger.Commits, st.Ledger.Repos, st.Ledger.Sites = g.res.Commits, g.res.Repos, g.res.Sites
 	st.Exploded.NodeModules = g.res.NodeModule
 	st.Exploded.DiskFree, st.Exploded.DiskTotal = disk(o.Home)
 
