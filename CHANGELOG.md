@@ -9,6 +9,13 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-08
+
+### Changed
+
+- "You kept coming back" card: a space between the big number and "days", a "Total"
+  heading over the day counts, and the repo list sorted by total days with commits.
+
 ## [0.3.2] - 2026-12-08
 
 ### Added
@@ -160,7 +167,8 @@ Removed. Internal refactors and test-only changes are left out.
   errors, with your home folder, user name and repo names hidden. A failed run or crash
   saves it without being asked.
 
-[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/thecloudranger/builderwrapped/compare/v0.2.0...v0.3.0
