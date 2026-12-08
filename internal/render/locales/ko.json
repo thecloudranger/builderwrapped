@@ -118,6 +118,7 @@
     "sites.list": "가장 활발했던 저장소",
     "sites.list_note": "월별 커밋한 날 수",
     "sites.days_short": "%d일",
+    "sites.total": "합계",
     "sites.gap": "%d일",
     "sites.letters": "A,B,C,D,E,F,G,H",
     "sites.alias": "저장소 %s",

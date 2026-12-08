@@ -77,10 +77,10 @@ func sites(facts []SiteFact, year int) []Site {
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
-		if a.MonthsActive() != b.MonthsActive() {
-			return a.MonthsActive() > b.MonthsActive()
+		if a.Days != b.Days {
+			return a.Days > b.Days
 		}
-		return a.Days > b.Days
+		return a.MonthsActive() > b.MonthsActive()
 	})
 	return out
 }

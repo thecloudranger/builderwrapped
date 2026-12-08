@@ -106,6 +106,7 @@
     "sites.list": "Your most active repos",
     "sites.list_note": "days with commits, each month",
     "sites.days_short": "%dd",
+    "sites.total": "Total",
     "sites.gap": "%d DAYS",
     "sites.letters": "A,B,C,D,E,F,G,H",
     "sites.alias": "repo %s",

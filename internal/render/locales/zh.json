@@ -118,6 +118,7 @@
     "sites.list": "你最常动的仓库",
     "sites.list_note": "每月有提交的天数",
     "sites.days_short": "%d天",
+    "sites.total": "合计",
     "sites.gap": "%d天",
     "sites.letters": "A,B,C,D,E,F,G,H",
     "sites.alias": "仓库 %s",
