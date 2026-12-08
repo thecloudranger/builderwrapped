@@ -9,6 +9,23 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-08
+
+### Added
+
+- A new card on kraft paper, "You kept coming back": the longest a repo sat untouched
+  before you went back to it, how many repos you started and how many are still alive,
+  and your most active repos as twelve-month strips. Repos show as repo A, repo B
+  unless you pass `--repo-names` or tick "Show repo names" on the story page. Names
+  are never saved to the year's file.
+- `--stock kraft` puts every card on kraft paper.
+- "In the set" under each card on the story page. Untick it to leave that card out of
+  the set video, carousel and images; the rest renumber.
+
+### Changed
+
+- The card for a year read from several computers is now called "The machines".
+
 ## [0.3.1] - 2026-12-08
 
 ### Added
@@ -143,7 +160,8 @@ Removed. Internal refactors and test-only changes are left out.
   errors, with your home folder, user name and repo names hidden. A failed run or crash
   saves it without being asked.
 
-[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/thecloudranger/builderwrapped/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.2...v0.2.0
