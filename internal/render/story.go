@@ -6,6 +6,7 @@ import (
 	"html"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/thecloudranger/builderwrapped/internal/scan"
 )
@@ -124,6 +125,11 @@ func Story(st *scan.Stats, o Opts) string {
   header span{opacity:.75;font-size:14px}
   .bar{max-width:1100px;margin:18px auto 0;padding:0 24px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:14px}
   .bar .hint{opacity:.7}
+  .post{max-width:1100px;margin:18px auto 0;padding:0 24px;display:grid;gap:8px}
+  .post label{font-size:14px;opacity:.85}
+  .post textarea{width:100%%;min-height:260px;resize:vertical;font:15px/1.5 "Instrument Sans",system-ui,sans-serif;color:inherit;background:rgba(234,240,251,.06);border:1px solid rgba(234,240,251,.3);padding:12px 14px}
+  .post textarea:focus-visible{outline:2px solid %[5]s;outline-offset:2px}
+  .post div{display:flex;gap:12px;align-items:center;font-size:14px}
   button,.bar a{font:600 14px/1 "Instrument Sans",system-ui,sans-serif;color:inherit;background:none;border:1px solid rgba(234,240,251,.45);padding:9px 14px;cursor:pointer;text-decoration:none}
   button:hover,.bar a:hover{border-color:currentColor}
   button:focus-visible,.bar a:focus-visible{outline:2px solid %[5]s;outline-offset:2px}
@@ -154,12 +160,13 @@ func Story(st *scan.Stats, o Opts) string {
 <header><b>builderwrapped</b><span>%[6]s</span></header>
 <nav class="bar" aria-label="Save and share">
   <span class="group" role="group" aria-label="Export size">Size <button data-size="post" aria-pressed="true">Post</button><button data-size="story" aria-pressed="false">Story 9:16</button></span>
-  <span class="group" role="group" aria-label="The whole set">Whole set <button data-act="set-video">Video of the set</button><button data-act="set-pdf">LinkedIn carousel</button><button data-act="set-x">4 images for X</button></span>
+  <span class="group" role="group" aria-label="The whole set">Whole set <button data-act="set-video">Video of the set</button><button data-act="set-pdf">LinkedIn carousel</button><button data-act="set-png">All images</button></span>
   <span class="group">%[7]s</span>
   <span class="hint">Save a sheet or the set, then attach it to your post. Nothing posts by itself.</span>
 </nav>
-<main data-year="%[1]d" data-paper="%[3]s" data-ink="%[4]s" data-site="builderwrapped.com" data-post="%[8]s">
-`, st.Year, FontFaceCSS(o.Lang), navy, chalk, hivis, html.EscapeString(Receipt(st)), shareLinks(st), html.EscapeString(PostText(st)))
+<section class="post"><label for="summary">Your year as a post, ready to paste into WhatsApp, LinkedIn, X or anywhere. Edit it as you like.</label><textarea id="summary" spellcheck="true">%[9]s</textarea><div><button data-copy="summary">Copy text</button><span class="hint" aria-live="polite"></span></div></section>
+<main data-year="%[1]d" data-paper="%[3]s" data-ink="%[4]s" data-accent="%[5]s" data-handle="%[10]s" data-site="builderwrapped.com" data-post="%[8]s">
+`, st.Year, FontFaceCSS(o.Lang), navy, chalk, hivis, html.EscapeString(Receipt(st)), shareLinks(st), html.EscapeString(PostText(st)), html.EscapeString(SummaryText(st)), html.EscapeString(o.Handle))
 	ids := []string{"cover"}
 	for _, p := range pages() {
 		if p.ready(st) {
@@ -226,6 +233,52 @@ var exportJS string
 func PostText(st *scan.Stats) string {
 	return fmt.Sprintf("My %d as an AI builder: %s prompts, %s commits, %d new repos. Rebuilt on my own machine, no AI calls. builderwrapped.com",
 		st.Year, commaInt(st.Prompts), commaInt(st.Commits), st.ReposStarted)
+}
+
+// SummaryText is a longer post anyone can copy from the story page and paste into a
+// chat or a feed: the year's numbers, the verdict, what the tool does and where to get it.
+// A figure the year has no data for is left out rather than shown as zero.
+func SummaryText(st *scan.Stats) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "How much did I build with AI coding agents in %d? I ran builderwrapped on my laptop to find out.\n\n", st.Year)
+	parts := []string{commaInt(st.Prompts) + " prompts"}
+	if st.Commits > 0 {
+		parts = append(parts, commaInt(st.Commits)+" commits")
+	}
+	if st.ReposStarted > 0 {
+		r := fmt.Sprintf("%d new repos", st.ReposStarted)
+		if st.ReposAlive > 0 {
+			r += fmt.Sprintf(" (%d still alive)", st.ReposAlive)
+		}
+		parts = append(parts, r)
+	}
+	line := strings.Join(parts[:len(parts)-1], ", ")
+	if len(parts) > 1 {
+		line += " and "
+	}
+	line += parts[len(parts)-1]
+	if st.LongestStreak > 1 {
+		line += fmt.Sprintf(", with a %d-day streak", st.LongestStreak)
+	}
+	b.WriteString(line + ".")
+	if t, err := time.Parse("2006-01-02", st.BusiestDay); err == nil && st.BusiestDayN > 0 {
+		fmt.Fprintf(&b, " My busiest day was %d %s with %s prompts.", t.Day(), monthName(int(t.Month())-1), commaInt(st.BusiestDayN))
+	}
+	fmt.Fprintf(&b, " The verdict on my year: %s.\n\n", tradeFor(st).name)
+	var tools []string
+	for _, h := range st.Harnesses {
+		tools = append(tools, h.Name)
+	}
+	used := "the coding agents on your machine"
+	switch n := len(tools); {
+	case n == 1:
+		used = tools[0]
+	case n > 1:
+		used = strings.Join(tools[:n-1], ", ") + " and " + tools[n-1]
+	}
+	fmt.Fprintf(&b, "It reads the logs %s leave on your laptop, plus git and shell history, and draws your year as construction drawings. Only counts and timestamps, and nothing leaves your machine.\n\n", used)
+	b.WriteString("Get yours from builderwrapped.com")
+	return b.String()
 }
 
 // shareLinks open X and LinkedIn with the post typed in. They are plain links: the

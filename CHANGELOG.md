@@ -9,6 +9,21 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-08
+
+### Added
+
+- The set video opens on a title, "My year with AI coding agents" with the year and
+  your `--handle` on a badge, and ends on the builderwrapped mark with "Get yours from
+  builderwrapped.com", so the video carries the link wherever it's shared.
+- The story page has your year written up as a post, ready to paste into WhatsApp,
+  LinkedIn, X or anywhere, with a Copy button. Edit it in the box before copying.
+
+### Changed
+
+- "4 images for X" is now "All images": every sheet in the set as its own numbered PNG,
+  at post or story size, so you pick what to post.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added
@@ -128,7 +143,8 @@ Removed. Internal refactors and test-only changes are left out.
   errors, with your home folder, user name and repo names hidden. A failed run or crash
   saves it without being asked.
 
-[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/thecloudranger/builderwrapped/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/thecloudranger/builderwrapped/compare/v0.1.1...v0.1.2
