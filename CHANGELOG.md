@@ -9,6 +9,8 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-09
+
 ### Changed
 - The terminal UI runs on Bubble Tea v2.3.0, Lip Gloss v2 and Bubbles v2. Only the lines
   that change are redrawn, and the dim grey now matches light and dark terminal backgrounds.
@@ -171,7 +173,8 @@ Removed. Internal refactors and test-only changes are left out.
   errors, with your home folder, user name and repo names hidden. A failed run or crash
   saves it without being asked.
 
-[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.3...HEAD
+[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.4...HEAD
+[0.3.4]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.0...v0.3.1
