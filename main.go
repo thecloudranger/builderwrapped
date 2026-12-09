@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"charm.land/lipgloss/v2"
 	"golang.org/x/term"
 
 	"github.com/thecloudranger/builderwrapped/internal/diag"
@@ -179,6 +180,9 @@ func wrapCmd(args []string) {
 	}
 	logDir = outDir
 	isTTY := term.IsTerminal(int(os.Stdout.Fd())) && !*plain && os.Getenv("TERM") != "dumb"
+	if isTTY {
+		ui.DetectBackground()
+	}
 
 	diag.Begin("preflight")
 	pre := preflight.Run(o.Home, outDir)
@@ -188,7 +192,7 @@ func wrapCmd(args []string) {
 	diag.Printf("preflight took %s", diag.End("preflight"))
 	if !pre.OK() {
 		if isTTY {
-			fmt.Println(ui.Header(o.Year) + "\n" + ui.Preflight(pre))
+			lipgloss.Println(ui.Header(o.Year) + "\n" + ui.Preflight(pre))
 		} else {
 			ui.Plain(os.Stdout, o.Year, pre, func(func(string), func(scan.Source)) (*scan.Stats, string, error) {
 				return nil, "", fmt.Errorf("preflight failed")

@@ -9,6 +9,10 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+### Changed
+- The terminal UI runs on Bubble Tea v2.3.0, Lip Gloss v2 and Bubbles v2. Only the lines
+  that change are redrawn, and the dim grey now matches light and dark terminal backgrounds.
+
 ## [0.3.3] - 2026-12-08
 
 ### Changed
