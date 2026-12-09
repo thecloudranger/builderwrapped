@@ -9,9 +9,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/charmbracelet/bubbles/spinner"
-	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
+	"image/color"
+	"os"
+
+	"charm.land/bubbles/v2/spinner"
+	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 
 	"github.com/thecloudranger/builderwrapped/internal/preflight"
 	"github.com/thecloudranger/builderwrapped/internal/scan"
@@ -25,15 +28,16 @@ var (
 	cHivis  = lipgloss.Color("#FF5B14")
 	cPink   = lipgloss.Color("#FF3D8B")
 	cYellow = lipgloss.Color("#FFE14D")
-	cDim    = lipgloss.AdaptiveColor{Light: "#5A6480", Dark: "#7D89A8"}
+
+	cDim  color.Color
+	sSkip lipgloss.Style
+	sDim  lipgloss.Style
 
 	sBadge   = lipgloss.NewStyle().Background(cCyan).Foreground(cChalk).Bold(true).Padding(0, 1)
 	sYear    = lipgloss.NewStyle().Background(cYellow).Foreground(cNavy).Bold(true).Padding(0, 1)
 	sHead    = lipgloss.NewStyle().Bold(true).MarginTop(1)
 	sOK      = lipgloss.NewStyle().Foreground(cYellow).SetString("✓")
-	sSkip    = lipgloss.NewStyle().Foreground(cDim).SetString("–")
 	sFail    = lipgloss.NewStyle().Foreground(cHivis).SetString("✗")
-	sDim     = lipgloss.NewStyle().Foreground(cDim)
 	sName    = lipgloss.NewStyle().Width(24)
 	sNum     = lipgloss.NewStyle().Width(8).Align(lipgloss.Right).Bold(true)
 	sBig     = lipgloss.NewStyle().Bold(true).Foreground(cYellow)
@@ -41,6 +45,21 @@ var (
 	sPath    = lipgloss.NewStyle().Foreground(cPink).Underline(true)
 	sSpinner = lipgloss.NewStyle().Foreground(cPink)
 )
+
+func init() { setDim(true) }
+
+// setDim picks the dim grey for a light or dark terminal background.
+func setDim(dark bool) {
+	cDim = lipgloss.LightDark(dark)(lipgloss.Color("#5A6480"), lipgloss.Color("#7D89A8"))
+	sSkip = lipgloss.NewStyle().Foreground(cDim).SetString("–")
+	sDim = lipgloss.NewStyle().Foreground(cDim)
+}
+
+// DetectBackground asks the terminal whether its background is dark and picks the
+// dim grey to match. Call it only when stdout is a terminal: it sends a query.
+func DetectBackground() {
+	setDim(lipgloss.HasDarkBackground(os.Stdin, os.Stdout))
+}
 
 // Header returns the title line.
 func Header(year int) string {
@@ -91,7 +110,7 @@ func (m model) Init() tea.Cmd { return m.spin.Tick }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
+	case tea.KeyPressMsg:
 		if msg.String() == "ctrl+c" || msg.String() == "q" {
 			return m, tea.Quit
 		}
@@ -111,7 +130,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-func (m model) View() string {
+func (m model) View() tea.View {
 	var b strings.Builder
 	b.WriteString(m.header + "\n" + m.pre)
 	b.WriteString(sHead.Render("Reading") + "\n")
@@ -124,7 +143,7 @@ func (m model) View() string {
 	if m.finished != nil && m.finished.err == nil {
 		b.WriteString(Summary(m.finished.stats, time.Since(m.started)))
 	}
-	return b.String()
+	return tea.NewView(b.String())
 }
 
 func sourceLine(s scan.Source) string {
@@ -258,10 +277,10 @@ func Done(out io.Writer, path string, opened bool, plain bool) {
 	if opened {
 		verb = "Opened in your browser"
 	}
-	fmt.Fprintf(out, "\n  %s  %s\n  %s\n  %s\n\n", sOK, sPath.Render(path),
+	lipgloss.Fprintf(out, "\n  %s  %s\n  %s\n  %s\n\n", sOK, sPath.Render(path),
 		sBig.Render("0 tokens")+sDim.Render(" used to draw it. No model was called."),
 		sDim.Render(verb+". Nothing was uploaded."))
-	fmt.Fprintf(out, "  %s\n\n", sDim.Render("Want it explained? Add the skill, then ask your coding agent: npx skills add thecloudranger/builderwrapped"))
+	lipgloss.Fprintf(out, "  %s\n\n", sDim.Render("Want it explained? Add the skill, then ask your coding agent: npx skills add thecloudranger/builderwrapped"))
 }
 
 func comma(n int) string {
