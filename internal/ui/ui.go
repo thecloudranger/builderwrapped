@@ -280,7 +280,8 @@ func Done(out io.Writer, path string, opened bool, plain bool) {
 	lipgloss.Fprintf(out, "\n  %s  %s\n  %s\n  %s\n\n", sOK, sPath.Render(path),
 		sBig.Render("0 tokens")+sDim.Render(" used to draw it. No model was called."),
 		sDim.Render(verb+". Nothing was uploaded."))
-	lipgloss.Fprintf(out, "  %s\n\n", sDim.Render("Want it explained? Add the skill, then ask your coding agent: npx skills add thecloudranger/builderwrapped"))
+	lipgloss.Fprintf(out, "  %s\n", sDim.Render("Want it explained? Add the skill, then ask your coding agent: npx skills add thecloudranger/builderwrapped"))
+	lipgloss.Fprintf(out, "  %s\n\n", sDim.Render("If it got your year right, a star helps others find it: github.com/thecloudranger/builderwrapped"))
 }
 
 func comma(n int) string {
