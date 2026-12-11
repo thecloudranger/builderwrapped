@@ -279,8 +279,9 @@ func helpText() string {
 	return fmt.Sprintf(`builderwrapped: your year with AI coding agents, drawn as a set of sheets.
 
 It reads what Claude Code, Codex and OpenCode leave on this computer, plus your
-git and shell history. It reads timestamps, counts and sizes, never your prompts
-or code, and makes no network calls.
+git and shell history. It keeps timestamps, counts and sizes. It scans prompts
+and agent replies in memory to count a few phrases and keeps only the counts. It
+never reads your code and makes no network calls.
 
 Get started
   builderwrapped
