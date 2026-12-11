@@ -9,6 +9,19 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-11
+
+### Added
+
+- One line at the end of a run asking for a GitHub star if the story got your year right.
+
+### Fixed
+
+- `--help`, the README and the site said builderwrapped never reads your prompts. It does
+  scan prompts and agent replies in memory to count a few phrases (swearing, "you're
+  absolutely right"); only the counts are kept and nothing leaves the machine. The wording
+  now says so.
+
 ## [0.3.4] - 2026-12-09
 
 ### Changed
@@ -173,7 +186,8 @@ Removed. Internal refactors and test-only changes are left out.
   errors, with your home folder, user name and repo names hidden. A failed run or crash
   saves it without being asked.
 
-[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.4...HEAD
+[Unreleased]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.5...HEAD
+[0.3.5]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.4...v0.3.5
 [0.3.4]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.3...v0.3.4
 [0.3.3]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/thecloudranger/builderwrapped/compare/v0.3.1...v0.3.2

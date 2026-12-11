@@ -35,7 +35,7 @@
 
 Wrapped tools that read agent transcripts stop at 30 days, because Claude Code deletes transcripts after 30 days by default. builderwrapped also reads the prompt log, git history and shell history, so it can rebuild the months the transcripts no longer cover.
 
-**Local only.** It reads timestamps, counts and sizes, never prompt or code text, and makes no network calls.
+**Local only.** It keeps timestamps, counts and sizes. It scans your prompts and agent replies in memory to count a few phrases (swearing, "you're absolutely right"), keeps only those counts, never reads your code, and makes no network calls.
 
 ## Install
 
