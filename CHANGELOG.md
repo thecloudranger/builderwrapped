@@ -7,7 +7,7 @@ All notable changes to builderwrapped are documented here. The format follows
 Each release lists what changed for someone running it, under Added, Changed, Fixed or
 Removed. Internal refactors and test-only changes are left out.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-27
 
 ### Added
 - A browser version at builderwrapped.com/wrap: pick your agent folders and it draws the
