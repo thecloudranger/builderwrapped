@@ -16,6 +16,7 @@ type Options struct {
 	Year    int      // calendar year to count
 	Roots   []string // extra folders that hold git repos; defaults are added under Home
 	Loc     *time.Location
+	NoGit   bool // the browser build: there is no git to run, so repos aren't looked for
 
 	// Progress hooks for the terminal UI; both may be nil.
 	OnStart func(source string)
@@ -67,6 +68,7 @@ type Stats struct {
 	GeneratedAt string   `json:"generated_at"`
 	ReadSeconds float64  `json:"read_seconds"` // how long the scan took; no model is ever called
 	Sources     []Source `json:"sources"`
+	NoGit       bool     `json:"no_git,omitempty"` // read without git (the browser build): commits and repos are unknown, not zero
 	Months      []Month  `json:"months"`
 
 	Prompts      int            `json:"prompts"`
@@ -112,7 +114,7 @@ func Run(o Options) (*Stats, error) {
 	}
 	started := time.Now()
 	diag.Printf("scan: year %d, machine %s, home %s, %d extra roots", o.Year, o.Machine, o.Home, len(o.Roots))
-	st := &Stats{Year: o.Year, GeneratedAt: started.Format(time.RFC3339), Launches: map[string]int{},
+	st := &Stats{Year: o.Year, NoGit: o.NoGit, GeneratedAt: started.Format(time.RFC3339), Launches: map[string]int{},
 		Ledger: &Ledger{PromptDays: map[string]int{}}}
 	defer func() { st.ReadSeconds = time.Since(started).Seconds() }()
 	months := map[string]*Month{}
@@ -134,6 +136,10 @@ func Run(o Options) (*Stats, error) {
 	}
 	gitCh := make(chan gitDone, 1)
 	go func() {
+		if o.NoGit {
+			gitCh <- gitDone{src: Source{Name: "Git repos"}}
+			return
+		}
 		g, src := gitActivity(o)
 		gitCh <- gitDone{g, src}
 	}()

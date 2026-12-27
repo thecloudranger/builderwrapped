@@ -23,6 +23,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # The browser version (site/wrap) runs the scan as WebAssembly, built from this commit.
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Build the browser version
+        run: sh tools/wasm/build.sh
+
       - uses: actions/setup-node@v5
         if: hashFiles('package.json') != ''
         with:

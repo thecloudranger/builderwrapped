@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -47,6 +48,24 @@ func storyLine(l *locale, st *scan.Stats, id string) string {
 		return l.t("story.shifts", l.list("weekdays.plural", busiestWeekday(load)))
 	}
 	return l.t("story." + id)
+}
+
+// DeckSheet is one sheet of the story as the browser build shows it.
+type DeckSheet struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	SVG   string `json:"svg"`
+}
+
+// Deck is the cover and every sheet the year has data for, in story order.
+func Deck(st *scan.Stats, o Opts) []DeckSheet {
+	out := []DeckSheet{{"cover", "Cover", Cover(st, o)}}
+	for _, p := range pages() {
+		if p.ready(st) {
+			out = append(out, DeckSheet{p.id, p.title, p.draw(st, o)})
+		}
+	}
+	return out
 }
 
 // Sheets draws every sheet the year has data for, in story order.
@@ -231,54 +250,130 @@ var exportJS string
 
 // PostText is the suggested post: the year in one line and where it came from.
 func PostText(st *scan.Stats) string {
+	if st.NoGit {
+		return fmt.Sprintf("My %d as an AI builder: %s prompts over %d days. Drawn in my own browser, no uploads, no AI calls. builderwrapped.com",
+			st.Year, commaInt(st.Prompts), st.ActiveDays)
+	}
 	return fmt.Sprintf("My %d as an AI builder: %s prompts, %s commits, %d new repos. Rebuilt on my own machine, no AI calls. builderwrapped.com",
 		st.Year, commaInt(st.Prompts), commaInt(st.Commits), st.ReposStarted)
 }
 
-// SummaryText is a longer post anyone can copy from the story page and paste into a
-// chat or a feed: the year's numbers, the verdict, what the tool does and where to get it.
-// A figure the year has no data for is left out rather than shown as zero.
+// SummaryText is the longer post anyone can copy from the story page and paste into a
+// feed: the year's numbers in plain sentences, a line per idea, then what made them and
+// where to get it. A figure the year has no data for is left out rather than shown as zero.
 func SummaryText(st *scan.Stats) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "How much did I build with AI coding agents in %d? I ran builderwrapped on my laptop to find out.\n\n", st.Year)
-	parts := []string{commaInt(st.Prompts) + " prompts"}
+	para := func(lines ...string) {
+		var keep []string
+		for _, l := range lines {
+			if l != "" {
+				keep = append(keep, l)
+			}
+		}
+		if len(keep) > 0 {
+			b.WriteString(strings.Join(keep, " ") + "\n\n")
+		}
+	}
+	fmt.Fprintf(&b, "My %d with AI coding agents, counted from the logs on my own laptop.\n\n", st.Year)
+
+	// The work itself.
+	head := fmt.Sprintf("%s prompts over %d days", commaInt(st.Prompts), st.ActiveDays)
+	if st.LongestStreak > 1 {
+		head += fmt.Sprintf(", with a %d-day streak", st.LongestStreak)
+	}
+	var git []string
 	if st.Commits > 0 {
-		parts = append(parts, commaInt(st.Commits)+" commits")
+		git = append(git, commaInt(st.Commits)+" commits")
 	}
 	if st.ReposStarted > 0 {
 		r := fmt.Sprintf("%d new repos", st.ReposStarted)
 		if st.ReposAlive > 0 {
 			r += fmt.Sprintf(" (%d still alive)", st.ReposAlive)
 		}
-		parts = append(parts, r)
+		git = append(git, r)
 	}
-	line := strings.Join(parts[:len(parts)-1], ", ")
-	if len(parts) > 1 {
-		line += " and "
+	gitLine := ""
+	if len(git) > 0 {
+		gitLine = "That turned into " + strings.Join(git, " and ") + "."
 	}
-	line += parts[len(parts)-1]
-	if st.LongestStreak > 1 {
-		line += fmt.Sprintf(", with a %d-day streak", st.LongestStreak)
-	}
-	b.WriteString(line + ".")
+	busiest := ""
 	if t, err := time.Parse("2006-01-02", st.BusiestDay); err == nil && st.BusiestDayN > 0 {
-		fmt.Fprintf(&b, " My busiest day was %d %s with %s prompts.", t.Day(), monthName(int(t.Month())-1), commaInt(st.BusiestDayN))
+		busiest = fmt.Sprintf("My busiest day was %d %s, with %s prompts.", t.Day(), monthName(int(t.Month())-1), commaInt(st.BusiestDayN))
 	}
-	fmt.Fprintf(&b, " The verdict on my year: %s.\n\n", tradeFor(st).name)
-	var tools []string
-	for _, h := range st.Harnesses {
-		tools = append(tools, h.Name)
+	para(head+".", gitLine, busiest)
+
+	// Where the prompts went, and who did the work.
+	var where []string
+	hs := append([]scan.HarnessUse(nil), st.Harnesses...)
+	sort.SliceStable(hs, func(i, j int) bool { return hs[i].Prompts > hs[j].Prompts })
+	for _, h := range hs {
+		if h.Prompts > 0 {
+			where = append(where, fmt.Sprintf("%s %s", commaInt(h.Prompts), h.Name))
+		}
 	}
-	used := "the coding agents on your machine"
-	switch n := len(tools); {
-	case n == 1:
-		used = tools[0]
-	case n > 1:
-		used = strings.Join(tools[:n-1], ", ") + " and " + tools[n-1]
+	whereLine := ""
+	if len(where) > 1 {
+		whereLine = fmt.Sprintf("They went to %d harnesses: %s.", len(where), joinAnd(where))
+	} else if len(where) == 1 {
+		whereLine = "All of them in " + hs[0].Name + "."
 	}
-	fmt.Fprintf(&b, "It reads the logs %s leave on your laptop, plus git and shell history, and draws your year as construction drawings. Only counts and timestamps, and nothing leaves your machine.\n\n", used)
-	b.WriteString("Get yours from builderwrapped.com")
+	crewLine := ""
+	if c := crew(st); len(c) > 0 {
+		var top []string
+		for _, m := range c[:min(3, len(c))] {
+			top = append(top, fmt.Sprintf("%s (%s tokens)", ModelName(m.Model), short(m.Tokens)))
+		}
+		crewLine = fmt.Sprintf("%d models did the work, %s tokens in and out. The top of the crew: %s.", len(c), short(st.Tokens), joinAnd(top))
+	}
+	para(whereLine, crewLine)
+
+	// When.
+	when := ""
+	if load, total := weekdayLoad(st); total > 0 && st.Prompts > 0 {
+		peak := 0
+		for h, n := range st.HourCounts {
+			if n > st.HourCounts[peak] {
+				peak = h
+			}
+		}
+		days := []string{"Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"}
+		when = fmt.Sprintf("Busiest on %s, busiest hour %02d:00, and %.0f%% of my prompts came after 10pm.", days[busiestWeekday(load)], peak, nightShare(st)*100)
+	}
+	para(when)
+
+	// What exploded.
+	w := st.Exploded
+	var mess []string
+	if w.AbsolutelyRight > 0 {
+		mess = append(mess, fmt.Sprintf("My agents told me \"you're absolutely right\" %s times.", commaInt(w.AbsolutelyRight)))
+	}
+	if w.RiskyCommands > 0 {
+		mess = append(mess, fmt.Sprintf("%s risky commands (rm -rf, reset --hard, force pushes).", commaInt(w.RiskyCommands)))
+	}
+	if w.UsageLimits > 0 {
+		mess = append(mess, fmt.Sprintf("%d usage limits hit.", w.UsageLimits))
+	}
+	if w.Vented > 0 {
+		mess = append(mess, fmt.Sprintf("%s prompts where I vented.", commaInt(w.Vented)))
+	}
+	para(mess...)
+	para(fmt.Sprintf("The verdict on my year: %s.", tradeFor(st).name))
+
+	if st.NoGit {
+		b.WriteString("Drawn in my browser by builderwrapped. It reads the agents' logs in the tab, keeps only counts and timestamps, and nothing is uploaded. No AI calls either.\n\n")
+	} else {
+		b.WriteString("Drawn by builderwrapped on my own machine. It reads the logs coding agents leave on your laptop plus git and shell history, keeps only counts and timestamps, and nothing leaves the machine. No AI calls either.\n\n")
+	}
+	b.WriteString("Get yours at builderwrapped.com")
 	return b.String()
+}
+
+// joinAnd lists items as "a, b and c".
+func joinAnd(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
 
 // shareLinks open X and LinkedIn with the post typed in. They are plain links: the

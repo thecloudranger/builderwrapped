@@ -117,22 +117,37 @@ func (s *session) mode() int {
 var (
 	testCmd  = regexp.MustCompile(`\b(go test|npm (run )?test|pnpm (run )?test|yarn test|bun test|pytest|vitest|jest|cargo test|playwright|make test|rspec|phpunit|xcodebuild test)\b`)
 	writeCmd = regexp.MustCompile(`\bcat\s+>|\bsed\s+-i|\btee\s|\bgit\s+commit\b|\bapply_patch\b|\*\*\* Begin Patch`)
+
+	// Words each pattern can't match without. Checking them first skips the regexes,
+	// which are slow on long commands, for the commands that can't match anyway.
+	testWords  = []string{"test", "jest", "playwright", "rspec", "phpunit"}
+	writeWords = []string{"cat", "sed", "tee", "commit", "apply_patch", "Begin Patch"}
 )
+
+func containsAny(s string, words []string) bool {
+	for _, w := range words {
+		if strings.Contains(s, w) {
+			return true
+		}
+	}
+	return false
+}
 
 // toolMode says what a tool call counts toward, or -1 for neither. cmd is the shell
 // command when the tool runs one.
 func toolMode(name, cmd string) int {
 	n := strings.ToLower(name)
 	switch {
-	case n == "write" || n == "edit" || n == "multiedit" || n == "notebookedit":
+	case n == "write" || n == "edit" || n == "multiedit" || n == "notebookedit" ||
+		n == "write_file" || n == "edit_file": // Antigravity
 		return modeBuilding
-	case n == "websearch" || n == "webfetch" || strings.Contains(n, "search") || strings.Contains(n, "fetch"):
+	case n == "websearch" || n == "webfetch" || strings.Contains(n, "search") || strings.Contains(n, "fetch") || n == "read_url_content":
 		return modeResearch
 	case strings.Contains(n, "chrome") || strings.Contains(n, "browser") || strings.Contains(n, "playwright") || strings.Contains(n, "devtools"):
 		return modeTesting
-	case cmd != "" && testCmd.MatchString(cmd):
+	case containsAny(cmd, testWords) && testCmd.MatchString(cmd):
 		return modeTesting
-	case cmd != "" && writeCmd.MatchString(cmd):
+	case containsAny(cmd, writeWords) && writeCmd.MatchString(cmd):
 		return modeBuilding
 	}
 	return -1

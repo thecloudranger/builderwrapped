@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>builderwrapped in your browser</title>
+<meta name="description" content="Pick the folders your coding agents keep and builderwrapped draws your year as a set of sheets, right in this tab. Your files are never uploaded.">
+<link rel="canonical" href="https://builderwrapped.com/wrap/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231D3FA8'/%3E%3Cpath d='M6 26V6h20' fill='none' stroke='%23EAF0FB' stroke-width='3'/%3E%3Crect x='14' y='14' width='8' height='8' fill='%23FFE14D'/%3E%3C/svg%3E">
+<link rel="preload" href="../fonts/BigShouldersDisplay-Black.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="prefetch" href="bw.wasm">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="wrap.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top"><div class="bar">
+  <a class="wordmark" href="/">builderwrapped</a>
+  <span class="where">Browser version</span>
+</div></header>
+
+<main id="main">
+  <!-- 1. Choose: the drawing schedule of sources -->
+  <section class="stage" id="choose" aria-labelledby="choose-h">
+    <div class="intro">
+      <h1 id="choose-h">Draw your year in this tab.</h1>
+      <p class="lede">Drop your home folder on this page. builderwrapped finds your coding agents' logs inside it and draws your year right here, with the same code as the command line version. Your files are never uploaded.</p>
+    </div>
+
+    <div class="desk">
+      <div class="drop" id="drop" tabindex="-1">
+        <svg class="drop-mark" viewBox="0 0 120 96" aria-hidden="true"><path d="M6 20h38l8 10h62v60H6z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M60 40v32M46 58l14 14 14-14" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+        <p class="drop-title">Drop your home folder here</p>
+        <p class="drop-sub" id="drop-sub">Only the files in the table below are read. Nothing else in the folder is opened.</p>
+        <p class="drop-or">No drag and drop? <label class="pick">Choose a folder<input type="file" webkitdirectory id="pick-folder"></label> <label class="pick">Choose a file<input type="file" id="pick-file"></label></p>
+        <p class="drop-or small" id="pick-note">Choosing works one agent folder at a time, such as .claude. Dragging is quicker.</p>
+      </div>
+
+      <ol class="guide" id="guide">
+        <li data-os="mac"><span>Open Finder and press <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>H</kbd>. That opens your home folder, the one with the house icon.</span></li>
+        <li data-os="mac"><span>Press <kbd>Cmd</kbd> <kbd>&uarr;</kbd> to go up one level. Your home folder is now an icon in the window.</span></li>
+        <li data-os="win" hidden><span>Open File Explorer and go to <code>C:\Users</code>.</span></li>
+        <li data-os="linux" hidden><span>Open your file manager and go up one level from Home.</span></li>
+        <li><span>Drag your home folder onto the box on this page.</span></li>
+      </ol>
+    </div>
+
+    <table class="schedule">
+      <caption>What gets read</caption>
+      <thead><tr><th scope="col">Source</th><th scope="col">Where it lives</th><th scope="col">Found</th></tr></thead>
+      <tbody>
+        <tr data-src="claude">
+          <th scope="row">Claude Code<small>prompts, sessions, models, tokens</small></th>
+          <td class="loc">~/.claude</td>
+          <td class="got" aria-live="polite"><span class="wait">Not yet</span></td>
+        </tr>
+        <tr data-src="codex">
+          <th scope="row">Codex<small>sessions and tokens</small></th>
+          <td class="loc">~/.codex</td>
+          <td class="got" aria-live="polite"><span class="wait">Not yet</span></td>
+        </tr>
+        <tr data-src="opencode">
+          <th scope="row">OpenCode<small>prompts, models, tokens</small></th>
+          <td class="loc">~/.local/share/opencode</td>
+          <td class="got" aria-live="polite"><span class="wait">Not yet</span></td>
+        </tr>
+        <tr data-src="cursor">
+          <th scope="row">Cursor<small>chats and models</small></th>
+          <td class="loc" data-linux="~/.config/Cursor/User/globalStorage" data-win="%APPDATA%\Cursor\User\globalStorage">~/Library/Application Support/Cursor/User/globalStorage</td>
+          <td class="got" aria-live="polite"><span class="wait">Not yet</span></td>
+        </tr>
+        <tr data-src="antigravity">
+          <th scope="row">Antigravity<small>prompts, models, tokens</small></th>
+          <td class="loc">~/.gemini/antigravity-cli</td>
+          <td class="got" aria-live="polite"><span class="wait">Not yet</span></td>
+        </tr>
+        <tr data-src="shell">
+          <th scope="row">Shell history<small>when you started each agent</small></th>
+          <td class="loc">~/.zsh_history, ~/.bash_history or fish</td>
+          <td class="got" aria-live="polite"><span class="wait">Not yet</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="go">
+      <button class="draw" id="draw" disabled>Draw my year</button>
+      <p class="note" id="draw-note">Drop your home folder first. If you choose a folder instead, your browser may ask to "upload" it: that is its word for letting this page read it. Nothing is sent anywhere.</p>
+    </div>
+
+    <aside class="compat" aria-labelledby="compat-h">
+      <h2 id="compat-h">What this version leaves out</h2>
+      <p>A browser can't run git, so the plumbing, bill of materials and sites sheets need the command line version. It reads everything here plus your git history, and several machines at once.</p>
+      <div class="cmd"><code>npx builderwrapped</code><button data-copy="npx builderwrapped">Copy</button></div>
+      <p class="small">Not read by either version yet: Cline, Gemini CLI, Copilot CLI, Windsurf and Amp.</p>
+    </aside>
+
+    <p class="phone" id="phone" hidden>Folders can't be picked on a phone. Open this page on the computer you code on, or run <code>npx builderwrapped</code> there.</p>
+  </section>
+
+  <!-- 2. Plot: the drawing plots itself while the files are read -->
+  <section class="stage" id="plot" hidden aria-labelledby="plot-h">
+    <h1 id="plot-h" class="vh">Reading your year</h1>
+    <div class="plotter">
+      <svg id="drawing" viewBox="0 0 1200 675" role="img" aria-label="A drawing that plots itself as your files are read">
+        <g class="lines" fill="none" stroke="currentColor" stroke-width="2"></g>
+        <g class="bars"></g>
+        <circle class="pen" r="7"></circle>
+      </svg>
+    </div>
+    <div class="readout" aria-live="polite">
+      <p class="big"><span id="gb">0.00</span> GB <span class="of">of <span id="gb-total">0.00</span> GB read</span></p>
+      <p class="secs"><span id="secs">0</span> s</p>
+      <p class="now" id="now">Starting</p>
+      <table class="sources"><tbody id="sources"></tbody></table>
+    </div>
+  </section>
+
+  <!-- 3. The set: one sheet at a time -->
+  <section class="stage" id="set" hidden aria-labelledby="set-h">
+    <h1 id="set-h" class="vh">Your year as a set of sheets</h1>
+    <div class="viewer" id="viewer" tabindex="-1">
+      <button class="turn prev" id="prev" aria-label="Previous sheet">&larr;</button>
+      <div class="table" id="table"></div>
+      <button class="turn next" id="next" aria-label="Next sheet">&rarr;</button>
+    </div>
+    <dl class="tab" id="tab">
+      <div><dt>Sheet</dt><dd class="big" id="sheet-n">Cover</dd></div>
+      <div><dt>Title</dt><dd class="big" id="sheet-title">Cover</dd></div>
+      <div class="keys"><dt>Turn</dt><dd>Arrow keys, swipe or the arrows</dd></div>
+    </dl>
+
+    <section class="issue" id="issue" hidden aria-labelledby="issue-h">
+      <div class="stamp" id="stamp" aria-hidden="true">Issued for construction<span id="stamp-date"></span></div>
+      <h2 id="issue-h">Save it and post it yourself</h2>
+      <p class="receipt" id="receipt"></p>
+      <div class="saves">
+        <button class="draw" data-export="set-pdf">Save the LinkedIn carousel</button>
+        <button class="plain" data-export="set-video">Save a video of the set</button>
+        <button class="plain" data-export="set-png">Save all images</button>
+        <button class="plain" id="open-story">Open the full story page</button>
+      </div>
+      <p class="export-status" id="export-status" aria-live="polite"></p>
+      <label class="post-label" for="post">Your year as a post. Edit it as you like.</label>
+      <textarea id="post" rows="18" spellcheck="true"></textarea>
+      <p><button class="plain" data-copy-from="post">Copy text</button></p>
+      <p class="more">Add your commits, repos and sites with the command line version: <code>npx builderwrapped</code></p>
+      <p class="skipped" id="skipped" hidden></p>
+      <p><button class="link" id="again">Start over</button></p>
+    </section>
+  </section>
+
+  <section class="stage" id="failed" hidden aria-labelledby="failed-h">
+    <h1 id="failed-h">The scan stopped.</h1>
+    <p class="lede" id="failed-msg"></p>
+    <p><button class="draw" id="retry">Pick again</button></p>
+  </section>
+</main>
+
+<div class="story" id="story" hidden>
+  <div class="story-bar"><button class="plain" id="close-story">Back to the set</button><span>Save one sheet or the whole set from here.</span></div>
+  <iframe id="story-frame" title="Your story with every save option"></iframe>
+</div>
+
+<footer class="strip">
+  <dl>
+    <div><dt>Project</dt><dd class="big lockup">builderwrapped</dd></div>
+    <div><dt>Reads</dt><dd>Claude Code, Codex, OpenCode, Cursor, Antigravity and shell history</dd></div>
+    <div><dt>Where</dt><dd>In this tab. Nothing is uploaded</dd></div>
+    <div><dt>Source</dt><dd><a href="https://github.com/thecloudranger/builderwrapped">GitHub</a></dd></div>
+  </dl>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

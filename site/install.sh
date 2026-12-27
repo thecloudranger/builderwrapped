@@ -88,5 +88,6 @@ mv -f "$dir/.builderwrapped.new" "$dir/builderwrapped"
 say "Installed $("$dir/builderwrapped" version) to $dir/builderwrapped"
 case ":$PATH:" in
   *":$dir:"*) say "Run: builderwrapped" ;;
-  *) say "$dir is not on your PATH. Add it, or run: $dir/builderwrapped" ;;
+  *) say "$dir is not on your PATH, so the short command won't work yet. Start it with:"
+     say "  $dir/builderwrapped" ;;
 esac

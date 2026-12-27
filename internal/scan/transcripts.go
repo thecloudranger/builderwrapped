@@ -23,7 +23,6 @@ type transcriptFacts struct {
 var (
 	reMsgID = regexp.MustCompile(`"id":"(msg_[^"]+)"`)
 	reModel = regexp.MustCompile(`"model":"([^"<]+)"`)
-	reTS    = regexp.MustCompile(`"timestamp":"([^"]+)"`)
 	reUsage = []*regexp.Regexp{
 		regexp.MustCompile(`"usage":\{"input_tokens":(\d+)`),
 		regexp.MustCompile(`"usage":\{[^}]*?"cache_creation_input_tokens":(\d+)`),
@@ -34,6 +33,9 @@ var (
 	reBash   = regexp.MustCompile(`"name":"Bash","input":\{"command":"((?:[^"\\]|\\.)*)"`)
 	hitLimit = [][]byte{[]byte(`"error":"rate_limit"`), []byte("sage limit reached")}
 
+	hasText  = []byte(`"type":"text"`)
+	hasTool  = []byte(`"type":"tool_use"`)
+	hasBash  = []byte(`"name":"Bash"`)
 	isReply  = []byte(`"type":"assistant"`)
 	isNotice = []byte(`"type":"system"`)
 	agreed   = [][]byte{[]byte("ou're absolutely right"), []byte("ou’re absolutely right"), []byte("ou are absolutely right")}
@@ -64,7 +66,16 @@ func readTranscripts(o Options, cacheEnd string) transcriptFacts {
 		}
 		var sess session // each transcript file is one session
 		forEachLine(path, func(line []byte) {
-			ts := match(reTS, line)
+			if skipLine(line) {
+				// Still note when it happened: these rows mark when you were at work.
+				if ts := lastField(line[max(0, len(line)-2048):], `"timestamp":"`); len(ts) >= 10 && ts[:4] == year {
+					if t, ok := parseTS(ts); ok {
+						sess.at(t)
+					}
+				}
+				return
+			}
+			ts := field(line, `"timestamp":"`, `"`)
 			if len(ts) < 10 || ts[:4] != year {
 				return
 			}
@@ -81,25 +92,38 @@ func readTranscripts(o Options, cacheEnd string) transcriptFacts {
 				seenLine[h.Sum64()] = true
 				// Count the phrase anywhere in the reply, and note how much of it was in
 				// commands, files and thinking rather than said to you.
-				said := 0
-				for _, m := range reText.FindAllSubmatch(line, -1) {
-					for _, phrase := range agreed {
-						said += bytes.Count(m[1], phrase)
-					}
-				}
+				// The regexes are slow on long lines, so each runs only when a plain byte
+				// search says the line can match.
+				total := 0
 				for _, phrase := range agreed {
-					n := bytes.Count(line, phrase)
-					f.wreck.AbsolutelyRight += n
-					f.wreck.RightInWork += n
+					total += bytes.Count(line, phrase)
 				}
-				f.wreck.RightInWork -= said
-				cmds := reBash.FindAllSubmatch(line, -1)
+				if total > 0 {
+					said := 0
+					if bytes.Contains(line, hasText) {
+						for _, m := range reText.FindAllSubmatch(line, -1) {
+							for _, phrase := range agreed {
+								said += bytes.Count(m[1], phrase)
+							}
+						}
+					}
+					f.wreck.AbsolutelyRight += total
+					f.wreck.RightInWork += total - said
+				}
+				var cmds [][][]byte
+				if bytes.Contains(line, hasBash) {
+					cmds = reBash.FindAllSubmatch(line, -1)
+				}
 				for _, m := range cmds {
-					if riskyCmd.Match(m[1]) {
+					if risky(m[1]) {
 						f.wreck.RiskyCommands++
 					}
 				}
-				for i, m := range reTool.FindAllSubmatch(line, -1) {
+				var tools [][][]byte
+				if bytes.Contains(line, hasTool) {
+					tools = reTool.FindAllSubmatch(line, -1)
+				}
+				for i, m := range tools {
 					cmd := ""
 					if string(m[1]) == "Bash" && i < len(cmds) {
 						cmd = string(cmds[min(i, len(cmds)-1)][1])
@@ -133,6 +157,50 @@ func readTranscripts(o Options, cacheEnd string) transcriptFacts {
 	delete(f.tokens, "")
 	delete(f.tokens, "<synthetic>")
 	return f
+}
+
+// skipLine reports lines that can't hold a reply, a notice or a usage limit: your own
+// turns, tool output and Claude Code's bookkeeping rows. Most of a transcript's bytes
+// are in these, and their type is in the first few hundred bytes, so the rest of the
+// line is never searched.
+func skipLine(line []byte) bool {
+	head := line[:min(len(line), 512)]
+	switch field(head, `"type":"`, `"`) {
+	case "", "assistant", "system", "message":
+		return false
+	}
+	return true
+}
+
+// lastField returns the value after the last key in b. A row's own timestamp comes after
+// its message, so the end of the line holds it.
+func lastField(b []byte, key string) string {
+	i := bytes.LastIndex(b, []byte(key))
+	if i < 0 {
+		return ""
+	}
+	v := b[i+len(key):]
+	if j := bytes.IndexByte(v, '"'); j > 0 {
+		return string(v[:j])
+	}
+	return ""
+}
+
+// field returns the first non-empty value after key, up to the next byte in stop: the
+// same result as the regexp key([^stop]+)", found with plain byte searches.
+func field(line []byte, key, stop string) string {
+	k := []byte(key)
+	for {
+		i := bytes.Index(line, k)
+		if i < 0 {
+			return ""
+		}
+		line = line[i+len(k):]
+		j := bytes.IndexAny(line, stop)
+		if j > 0 && line[j] == '"' {
+			return string(line[:j])
+		}
+	}
 }
 
 func match(re *regexp.Regexp, b []byte) string {

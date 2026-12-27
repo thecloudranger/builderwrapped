@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>builderwrapped: your year as an AI builder, drawn from your own machine</title>
-<meta name="description" content="A local CLI that rebuilds your year with Claude Code, Codex and OpenCode from your prompt log, git and shell history, then draws it as a set of construction drawings. It keeps only counts: prompt text is scanned in memory and never saved or sent.">
+<meta name="description" content="Rebuilds your year with Claude Code, Codex, OpenCode, Cursor and Antigravity from your prompt log, git and shell history, in your browser or as a local CLI, then draws it as a set of construction drawings. It keeps only counts: prompt text is scanned in memory and never saved or sent.">
 <link rel="canonical" href="https://builderwrapped.com/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="builderwrapped">
@@ -42,7 +42,7 @@
   :focus-visible { outline: 3px solid var(--riso-yellow); outline-offset: 3px; }
   code { font-family: var(--font-cmd); font-size: .92em; font-variant-ligatures: none; }
   /* Commands in running text sit on a chip, so they read as something you'd type. */
-  :not(.cmd) > code { background: color-mix(in srgb, currentColor 14%, transparent); padding: .08em .35em; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+  :not(.cmd):not(.paste) > code { background: color-mix(in srgb, currentColor 14%, transparent); padding: .08em .35em; border-radius: 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
   /* The dangerous ones get the hi-vis highlighter. */
   :not(.cmd) > code.hot { background: var(--hivis); color: var(--navy); }
   .wrap { max-width: 1240px; margin: 0 auto; padding: 0 48px; }
@@ -78,6 +78,37 @@
   .cmd button { font: 600 var(--t-16) var(--font-body); color: var(--navy); background: none; border: 0; border-left: 2px solid var(--navy); padding: 0 20px; cursor: pointer; min-width: 96px; }
   .cmd button:hover { background: rgba(12,24,56,.08); }
   .then { margin-top: 14px; opacity: .85; }
+  /* the browser version: one plain button, no install */
+  .go { display: inline-block; font-weight: 600; font-size: var(--t-21); padding: 16px 24px; background: var(--chalk); color: var(--navy); text-decoration: none; }
+  .go:hover { background: color-mix(in srgb, var(--chalk) 85%, var(--riso-yellow)); }
+  .or { margin: 36px 0 12px; font-weight: 600; }
+
+  /* ---------- how to run it ---------- */
+  .how { padding: 104px 0; }
+  .how h2 { font-size: clamp(48px, 6vw, 89px); margin-bottom: 20px; }
+  .how .intro { max-width: 56ch; opacity: .85; }
+  .how .cols { margin-top: 56px; }
+  .how h3 { font-size: var(--t-38); margin-bottom: 8px; }
+  .how .sub { opacity: .85; max-width: 46ch; }
+  .steps { margin: 24px 0 0; padding: 0; list-style: none; counter-reset: step; }
+  .steps li { counter-increment: step; display: grid; grid-template-columns: 44px 1fr; gap: 12px; padding: 14px 0; border-top: 2px solid var(--chalk); max-width: 56ch; }
+  .steps li:last-child { border-bottom: 2px solid var(--chalk); }
+  .steps li::before { content: counter(step); font-family: var(--font-display); font-weight: 900; font-size: var(--t-28); line-height: 1; }
+  .steps kbd { font: 600 .9em var(--font-body); border: 1.5px solid currentColor; border-radius: 4px; padding: 0 .35em; }
+  .how .note { margin-top: 18px; opacity: .85; max-width: 56ch; }
+  .how .open { margin-top: 28px; }
+  .how fieldset { border: 0; padding: 0; margin: 20px 0 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+  .how legend { position: absolute; left: -999px; }
+  .how label { cursor: pointer; padding: 4px 0; }
+  .how label input { position: absolute; opacity: 0; }
+  .how label span { border-bottom: 2px solid transparent; padding-bottom: 2px; }
+  .how label input:checked + span { border-bottom-color: var(--riso-yellow); }
+  .how label input:focus-visible + span { outline: 3px solid var(--riso-yellow); outline-offset: 3px; }
+  .steps li > span { min-width: 0; }
+  .paste { display: flex; max-width: 100%; margin-top: 10px; background: var(--riso-yellow); color: var(--navy); }
+  .paste code { flex: 1; min-width: 0; padding: 12px 14px; overflow-x: auto; white-space: nowrap; font-size: .9rem; }
+  .paste button { font: 600 var(--t-16) var(--font-body); color: var(--navy); background: none; border: 0; border-left: 2px solid var(--navy); padding: 0 16px; cursor: pointer; }
+  .works { margin-top: 64px; max-width: 70ch; }
 
   /* the fan of real sheets */
   .fan { position: relative; height: 470px; }
@@ -144,6 +175,7 @@
   @media (max-width: 960px) {
     .wrap { padding: 0 24px; }
     .hero, .head, .cols, .more .wrap { grid-template-columns: 1fr; }
+    .how { padding: 72px 0; }
     .fan { display: none; }
     .nav { margin-bottom: 56px; }
     .nav ul { gap: 18px; }
@@ -171,6 +203,7 @@
       <a class="wordmark" href="/">builderwrapped</a>
       <ul>
         <li><a href="https://github.com/thecloudranger/builderwrapped">Source on GitHub</a></li>
+        <li><a href="#how">How to run it</a></li>
         <li><a href="demo/">Demo story</a></li>
         <li><a href="#spec">What it reads</a></li>
       </ul>
@@ -179,6 +212,9 @@
       <div>
         <h1>Your year,<br>as built.</h1>
         <p class="lede">Claude Code deletes transcripts after 30 days by default. Your prompt log, git and shell history don't. builderwrapped rebuilds the whole year from them, on your machine.</p>
+        <a class="go" href="wrap/">Draw my year in the browser</a>
+        <p class="then">No install. Drag your home folder onto the page and your sheets appear in a few minutes. The files are read in that tab and never uploaded. A browser can't run git, so commits are left out.</p>
+        <p class="or">Or install it for the whole year, commits included:</p>
         <div class="install" id="install">
           <fieldset>
             <legend>Your system</legend>
@@ -191,8 +227,7 @@
             <code id="cmd">curl -fsSL https://builderwrapped.com/install.sh | sh</code>
             <button type="button" id="copy">Copy</button>
           </div>
-          <p class="then">Then run <code>builderwrapped</code>. It reads your year, draws it and opens it in your browser.</p>
-          <p class="then">Using Claude Code, Codex or Cursor? Add the skill with <code>npx skills add thecloudranger/builderwrapped</code> and ask your agent what your year looked like. <a href="#ask-your-agent">More</a></p>
+          <p class="then">Paste it into Terminal, press Enter, then run <code>builderwrapped</code>. Never opened a terminal? <a href="#how">Here's every step</a>.</p>
         </div>
       </div>
       <div>
@@ -209,6 +244,60 @@
 </header>
 
 <main id="main">
+  <section class="how" id="how" aria-labelledby="how-h">
+    <div class="wrap">
+      <h2 id="how-h">Two ways to run it</h2>
+      <p class="intro">Both draw the same sheets from the same files, and neither sends anything anywhere. If you've never used a terminal, start with the browser.</p>
+      <div class="cols">
+        <div>
+          <h3>In your browser</h3>
+          <p class="sub">Nothing to install. Use Chrome, Edge, Firefox or Safari on a computer, not a phone.</p>
+          <ol class="steps">
+            <li><span>Open <a href="wrap/">builderwrapped.com/wrap</a>.</span></li>
+            <li><span>Drag your home folder onto the box. It's the folder with your name on it; the page shows you how to find it.</span></li>
+            <li><span>Wait while it reads. A year of Claude Code can take a few minutes, and the page shows how far along it is.</span></li>
+            <li><span>Turn through your sheets and save the ones you like as pictures. Nothing is posted for you.</span></li>
+          </ol>
+          <p class="note">Your files are read inside that browser tab and never leave your computer. Commits are missing, because a browser can't run git. Install it if you want them.</p>
+          <a class="open" href="wrap/">Open the browser version</a>
+        </div>
+        <div>
+          <h3>On your computer</h3>
+          <p class="sub">Reads everything, commits included. About a minute to install and another to run.</p>
+          <fieldset>
+            <legend>Your computer</legend>
+            <label><input type="radio" name="how-os" value="mac" checked><span>Mac</span></label>
+            <label><input type="radio" name="how-os" value="win"><span>Windows</span></label>
+            <label><input type="radio" name="how-os" value="linux"><span>Linux or Termux</span></label>
+          </fieldset>
+          <ol class="steps" data-how="mac">
+            <li><span>Open Terminal: press <kbd>Cmd</kbd> <kbd>Space</kbd>, type <b>Terminal</b> and press <kbd>Enter</kbd>. A window with a blinking cursor opens.</span></li>
+            <li><span>Copy this, click in that window, paste with <kbd>Cmd</kbd> <kbd>V</kbd> and press <kbd>Enter</kbd>:
+              <span class="paste"><code>curl -fsSL https://builderwrapped.com/install.sh | sh</code><button type="button" data-paste>Copy</button></span></span></li>
+            <li><span>When it says <b>Installed</b>, type <code>builderwrapped</code> and press <kbd>Enter</kbd>. If it says the folder is not on your PATH, copy the command it printed on its last line and run that instead.</span></li>
+            <li><span>Your browser opens with your sheets. Save the ones you like. Nothing is posted for you.</span></li>
+          </ol>
+          <ol class="steps" data-how="win" hidden>
+            <li><span>Open PowerShell: press the <kbd>Windows</kbd> key, type <b>PowerShell</b> and press <kbd>Enter</kbd>.</span></li>
+            <li><span>Copy this, click in that window, paste with <kbd>Ctrl</kbd> <kbd>V</kbd> (or right-click) and press <kbd>Enter</kbd>:
+              <span class="paste"><code>irm https://builderwrapped.com/install.ps1 | iex</code><button type="button" data-paste>Copy</button></span></span></li>
+            <li><span>When it says <b>Installed</b>, type <code>builderwrapped</code> and press <kbd>Enter</kbd>.</span></li>
+            <li><span>Your browser opens with your sheets. Save the ones you like. Nothing is posted for you.</span></li>
+          </ol>
+          <ol class="steps" data-how="linux" hidden>
+            <li><span>Open your terminal app (on Android, Termux).</span></li>
+            <li><span>Paste this with <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>V</kbd> (in Termux, long-press and choose Paste) and press <kbd>Enter</kbd>:
+              <span class="paste"><code>curl -fsSL https://builderwrapped.com/install.sh | sh</code><button type="button" data-paste>Copy</button></span></span></li>
+            <li><span>Type <code>builderwrapped</code> and press <kbd>Enter</kbd>.</span></li>
+            <li><span>Your sheets open in your browser. If they don't, it prints where it saved them: open that file.</span></li>
+          </ol>
+          <p class="note">To uninstall, delete the one file it installed. The installer prints where it put it.</p>
+        </div>
+      </div>
+      <p class="works"><b>Works with</b> Claude Code, Codex, OpenCode, Cursor and Antigravity, plus your shell history. The version you install also reads git. Using something else? <a href="https://github.com/thecloudranger/builderwrapped/issues">Ask for it</a>.</p>
+    </div>
+  </section>
+
   <section class="set" aria-labelledby="set-h">
     <div class="wrap">
       <div class="head">
@@ -261,7 +350,7 @@
           <h3>Reads</h3>
           <ul>
             <li>Claude Code's prompt log, stats cache and transcripts: when you prompted, and tokens per model</li>
-            <li>Codex sessions and OpenCode's database: the same, for those harnesses</li>
+            <li>Codex sessions, OpenCode's database, Cursor's chats and Antigravity's sessions: the same, for those harnesses</li>
             <li>Git: your own commits by date, and what kind of files they added</li>
             <li>zsh and fish history: when you started an agent, and the risky commands</li>
             <li>Free space on your disk</li>
@@ -323,6 +412,16 @@
   const show = () => { code.textContent = cmds[document.querySelector('input[name="os"]:checked').value]; copy.textContent = "Copy"; };
   document.querySelectorAll('input[name="os"]').forEach(i => i.addEventListener("change", show));
   show();
+  const howOS = /Windows/.test(navigator.userAgent) ? "win" : /Linux|Android|X11/.test(navigator.userAgent) ? "linux" : "mac";
+  document.querySelector(`input[name="how-os"][value="${howOS}"]`).checked = true;
+  const showHow = () => { const v = document.querySelector('input[name="how-os"]:checked').value; document.querySelectorAll("[data-how]").forEach(ol => { ol.hidden = ol.dataset.how !== v; }); };
+  document.querySelectorAll('input[name="how-os"]').forEach(i => i.addEventListener("change", showHow));
+  showHow();
+  document.querySelectorAll("[data-paste]").forEach(b => b.addEventListener("click", async () => {
+    const c = b.previousElementSibling;
+    try { await navigator.clipboard.writeText(c.textContent); b.textContent = "Copied"; }
+    catch { getSelection().selectAllChildren(c); b.textContent = "Selected"; }
+  }));
   copy.addEventListener("click", async () => {
     try { await navigator.clipboard.writeText(code.textContent); copy.textContent = "Copied"; }
     catch { getSelection().selectAllChildren(code); copy.textContent = "Selected"; }
