@@ -64,22 +64,20 @@ func Run(home, outDir string) Result {
 		{"Claude Code", filepath.Join(home, ".claude"), "not found"},
 		{"Codex", filepath.Join(home, ".codex"), "not found"},
 		{"OpenCode", filepath.Join(home, ".local", "share", "opencode"), "not found"},
+		{"Cursor", cursorDir(home), "not found"},
+		{"Antigravity", filepath.Join(home, ".gemini", "antigravity-cli"), "not found"},
 	}
 	found := 0
 	for _, h := range harness {
 		if exists(h.path) {
 			found++
-			if _, err := exec.LookPath("sqlite3"); h.name == "OpenCode" && err != nil {
-				add(h.name, Skip, "found, but reading it needs the sqlite3 command")
-				continue
-			}
 			add(h.name, OK, tilde(h.path))
 		} else {
 			add(h.name, Skip, h.missing)
 		}
 	}
 	if found == 0 {
-		add("Coding harness", Fail, "no Claude Code, Codex or OpenCode data in this home folder")
+		add("Coding harness", Fail, "no Claude Code, Codex, OpenCode, Cursor or Antigravity data in this home folder")
 	}
 
 	// Shell history.
@@ -168,4 +166,17 @@ func humanBytes(n uint64) string {
 		return fmt.Sprintf("%.0f %s", v, suffix)
 	}
 	return fmt.Sprintf("%.1f %s", v, suffix)
+}
+
+// cursorDir is where Cursor keeps its chat database.
+func cursorDir(home string) string {
+	switch runtime.GOOS {
+	case "linux":
+		return filepath.Join(home, ".config", "Cursor", "User", "globalStorage", "state.vscdb")
+	case "windows":
+		if d := os.Getenv("APPDATA"); d != "" {
+			return filepath.Join(d, "Cursor", "User", "globalStorage", "state.vscdb")
+		}
+	}
+	return filepath.Join(home, "Library", "Application Support", "Cursor", "User", "globalStorage", "state.vscdb")
 }

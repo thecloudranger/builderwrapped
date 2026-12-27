@@ -97,6 +97,7 @@ var harnessCmd = map[string]string{
 	"claude": "Claude Code", "codex": "Codex", "opencode": "OpenCode", "gemini": "Gemini CLI",
 	"aider": "Aider", "cursor-agent": "Cursor", "amp": "Amp", "goose": "Goose", "crush": "Crush",
 	"qwen": "Qwen Code", "pi": "Pi", "droid": "Droid", "kiro-cli": "Kiro", "copilot": "Copilot CLI",
+	"agy": "Antigravity",
 }
 
 var zshLine = regexp.MustCompile(`^: (\d+):\d+;(.*)$`)
@@ -116,7 +117,7 @@ func shellHistory(o Options) (shellResult, Source) {
 		if !inYear(time.Unix(ts, 0), o) {
 			return
 		}
-		if riskyCmd.MatchString(cmd) {
+		if risky([]byte(cmd)) {
 			res.Risky++
 		}
 		fields := strings.Fields(cmd)

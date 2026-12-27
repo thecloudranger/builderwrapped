@@ -2,16 +2,18 @@ package scan
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
-	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/thecloudranger/builderwrapped/internal/diag"
+	"github.com/thecloudranger/builderwrapped/internal/sqlite"
 )
 
 // Tokens are fresh input plus output: what a model read new and wrote. Cache reads
@@ -59,6 +61,8 @@ var harnessReaders = []struct {
 	{"Claude Code", claudeUsage},
 	{"Codex", codexUsage},
 	{"OpenCode", opencodeUsage},
+	{"Cursor", cursorUsage},
+	{"Antigravity", antigravityUsage},
 }
 
 func newUsage() usage { return usage{tokens: map[string]int64{}, labour: newLabourBook()} }
@@ -217,58 +221,169 @@ func codexVented(o Options) (n int) {
 	return n
 }
 
-// opencodeUsage asks OpenCode's SQLite database for prompt times and tokens per model,
-// through the sqlite3 command so builderwrapped needs no database driver.
+// opencodeUsage reads prompt times and tokens per model from OpenCode's database. Older
+// versions keep messages in `message`; newer ones in `session_message`, which also holds
+// copies of the old rows, so both are read and each message id counts once.
 func opencodeUsage(o Options) (usage, Source) {
 	u, src := newUsage(), Source{Name: "OpenCode database"}
-	db := filepath.Join(o.Home, ".local", "share", "opencode", "opencode.db")
-	diag.Printf("opencode: %s", diag.File(db))
-	if _, err := os.Stat(db); err != nil {
+	path := filepath.Join(o.Home, ".local", "share", "opencode", "opencode.db")
+	diag.Printf("opencode: %s", diag.File(path))
+	db, ok := openDB(path, "opencode")
+	if !ok {
 		return u, src
 	}
-	from := time.Date(o.Year, 1, 1, 0, 0, 0, 0, o.Loc).UnixMilli()
-	to := time.Date(o.Year+1, 1, 1, 0, 0, 0, 0, o.Loc).UnixMilli()
-	inYear := fmt.Sprintf("time_created >= %d and time_created < %d", from, to)
-	role := "json_extract(data,'$.role')"
-
-	var prompts []struct{ T int64 }
-	var models []struct {
-		Model  string
-		Tokens int64
+	defer db.Close()
+	seen := map[string]bool{}
+	add := func(id string, at int64, prompt bool, model string, tokens int64) {
+		t := time.UnixMilli(at)
+		if seen[id] || !inYear(t, o) {
+			return
+		}
+		seen[id] = true
+		if prompt {
+			u.prompts = append(u.prompts, t)
+		} else if model != "" {
+			u.tokens[model] += tokens
+		}
 	}
-	err := sqliteJSON(db, &prompts, "select time_created as t from message where "+role+"='user' and "+inYear)
-	if err == nil {
-		err = sqliteJSON(db, &models, `select json_extract(data,'$.modelID') as model,
-			sum(coalesce(json_extract(data,'$.tokens.input'),0) + coalesce(json_extract(data,'$.tokens.output'),0)) as tokens
-			from message where `+role+`='assistant' and `+inYear+` group by 1`)
+	var row opencodeMessage
+	read := func(table string, kind func(sqlite.Row) string) {
+		if !db.HasTable(table) {
+			return
+		}
+		err := db.Rows(table, func(r sqlite.Row) bool {
+			id, _ := r["id"].(string)
+			at, _ := r["time_created"].(int64)
+			data, _ := r["data"].(string)
+			row = opencodeMessage{}
+			if json.Unmarshal([]byte(data), &row) != nil {
+				return true
+			}
+			switch k := kind(r); k {
+			case "user":
+				add(id, at, true, "", 0)
+			case "assistant":
+				add(id, at, false, cmp.Or(row.Model.ID, row.ModelID), row.Tokens.Input+row.Tokens.Output)
+			}
+			return true
+		})
+		if err != nil {
+			diag.Printf("opencode: %s: %v", table, err)
+		}
 	}
-	if err != nil {
-		diag.Printf("opencode: sqlite3 query failed: %v", err)
-		src.Name += " (needs sqlite3)"
-		return u, src
-	}
-	for _, p := range prompts {
-		u.prompts = append(u.prompts, time.UnixMilli(p.T))
-	}
-	for _, m := range models {
-		u.tokens[m.Model] += m.Tokens
-	}
+	read("session_message", func(r sqlite.Row) string { s, _ := r["type"].(string); return s })
+	read("message", func(sqlite.Row) string { return row.Role })
 	src.Found, src.Items = len(u.prompts) > 0, len(u.prompts)
 	span(&src, u.prompts, o.Loc)
 	return u, src
 }
 
-// sqliteJSON runs a read-only query through the sqlite3 command and decodes its rows.
-func sqliteJSON(db string, rows any, query string) error {
-	out, err := exec.Command("sqlite3", "-readonly", "-json", db, query).Output()
-	if err != nil || len(out) == 0 {
-		return err
-	}
-	return json.Unmarshal(out, rows)
+// opencodeMessage is the part of an OpenCode message row's data that is read. Old rows
+// name the model in modelID and the speaker in role; new rows use model.id and a type column.
+type opencodeMessage struct {
+	Role    string `json:"role"`
+	ModelID string `json:"modelID"`
+	Model   struct {
+		ID string `json:"id"`
+	} `json:"model"`
+	Tokens struct {
+		Input  int64 `json:"input"`
+		Output int64 `json:"output"`
+	} `json:"tokens"`
 }
 
-// forEachLine calls fn for every line of a file, however long. It reports whether
-// the file could be opened.
+// cursorUsage reads Cursor's chats from its state database. Each chat message is a
+// "bubbleId:" row: type 1 is a prompt you typed, type 2 a reply with its model and token
+// count. Cursor often stores 0 tokens, so its prompts count but its tokens may not.
+func cursorUsage(o Options) (usage, Source) {
+	u, src := newUsage(), Source{Name: "Cursor chats"}
+	path := filepath.Join(o.Home, "Library", "Application Support", "Cursor", "User", "globalStorage", "state.vscdb")
+	if runtime.GOOS == "linux" {
+		path = filepath.Join(o.Home, ".config", "Cursor", "User", "globalStorage", "state.vscdb")
+	} else if appData := os.Getenv("APPDATA"); runtime.GOOS == "windows" && appData != "" {
+		path = filepath.Join(appData, "Cursor", "User", "globalStorage", "state.vscdb")
+	}
+	diag.Printf("cursor: %s", diag.File(path))
+	db, ok := openDB(path, "cursor")
+	if !ok {
+		return u, src
+	}
+	defer db.Close()
+	undated := 0
+	err := db.Rows("cursorDiskKV", func(r sqlite.Row) bool {
+		key := text(r["key"])
+		if !strings.HasPrefix(key, "bubbleId:") {
+			return true
+		}
+		var b struct {
+			Type      int    `json:"type"`
+			CreatedAt string `json:"createdAt"`
+			ModelInfo struct {
+				ModelName string `json:"modelName"`
+			} `json:"modelInfo"`
+			TokenCount struct {
+				InputTokens  int64 `json:"inputTokens"`
+				OutputTokens int64 `json:"outputTokens"`
+			} `json:"tokenCount"`
+		}
+		if json.Unmarshal([]byte(text(r["value"])), &b) != nil {
+			return true
+		}
+		t, err := time.Parse(time.RFC3339, b.CreatedAt)
+		if err != nil {
+			undated++
+			return true
+		}
+		if !inYear(t, o) {
+			return true
+		}
+		switch b.Type {
+		case 1:
+			u.prompts = append(u.prompts, t)
+		case 2:
+			model := b.ModelInfo.ModelName
+			if model == "" || model == "default" {
+				model = "auto" // Cursor's Auto mode, which picks the model itself
+			}
+			u.tokens[model] += b.TokenCount.InputTokens + b.TokenCount.OutputTokens
+		}
+		return true
+	})
+	if err != nil {
+		diag.Printf("cursor: %v", err)
+	}
+	diag.Printf("cursor: %d prompts in %d, %d messages without a date", len(u.prompts), o.Year, undated)
+	src.Found, src.Items = len(u.prompts) > 0, len(u.prompts)
+	span(&src, u.prompts, o.Loc)
+	return u, src
+}
+
+// openDB opens a harness's SQLite database, logging why when it can't.
+func openDB(path, name string) (*sqlite.DB, bool) {
+	db, err := sqlite.Open(path)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			diag.Printf("%s: can't read the database: %v", name, err)
+		}
+		return nil, false
+	}
+	return db, true
+}
+
+// text reads a SQLite value that may be stored as text or as a blob.
+func text(v any) string {
+	switch x := v.(type) {
+	case string:
+		return x
+	case []byte:
+		return string(x)
+	}
+	return ""
+}
+
+// forEachLine calls fn for every line of a file, however long. The slice is only valid
+// during the call: fn must copy anything it keeps. It reports whether the file could
+// be opened.
 func forEachLine(path string, fn func([]byte)) bool {
 	f, err := os.Open(path)
 	if err != nil {
@@ -276,11 +391,22 @@ func forEachLine(path string, fn func([]byte)) bool {
 	}
 	defer f.Close()
 	r := bufio.NewReaderSize(f, 1<<20)
+	var long []byte // a line longer than the buffer, put back together
 	for {
-		line, err := r.ReadBytes('\n')
+		chunk, err := r.ReadSlice('\n')
+		if err == bufio.ErrBufferFull {
+			long = append(long, chunk...)
+			continue
+		}
+		line := chunk
+		if len(long) > 0 {
+			long = append(long, chunk...)
+			line = long
+		}
 		if len(line) > 0 {
 			fn(line)
 		}
+		long = long[:0]
 		if err != nil {
 			return true
 		}

@@ -9,7 +9,7 @@
 
 <h3 align="center">Your year as an AI builder, rebuilt from what's on your machine.</h3>
 
-<p align="center">Claude Code, Codex, OpenCode, git and your shell. Nothing leaves your computer.</p>
+<p align="center">Claude Code, Codex, OpenCode, Cursor, Antigravity, git and your shell. Nothing leaves your computer.</p>
 
 <p align="center">
   <a href="https://builderwrapped.com"><b>builderwrapped.com</b></a> ·

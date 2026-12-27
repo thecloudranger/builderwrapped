@@ -11,3 +11,7 @@ builderwrapped-*.html
 !.github/assets/*.png
 tools/fonts/src/
 .venv/
+
+# browser build output (built by tools/wasm/build.sh and in CI)
+site/wrap/bw.wasm
+site/wrap/wasm_exec.js

@@ -31,6 +31,9 @@ func Cover(st *scan.Stats, o Opts) string {
 	// The rest of the year as a row of facts, each number over its label.
 	type item struct{ value, label string }
 	facts := []item{{commaInt(st.Commits), l.n("cover.commits", st.Commits)}, {fmt.Sprint(st.ReposStarted), l.n("cover.new_repos", st.ReposStarted)}}
+	if st.NoGit { // commits and repos weren't read, so they aren't shown as zero
+		facts = []item{{commaInt(st.ActiveDays), l.t("sites.days")}}
+	}
 	switch n := len(st.Machines); {
 	case n > 1:
 		facts = append(facts, item{fmt.Sprint(n), l.t("cover.machines")})
@@ -45,20 +48,22 @@ func Cover(st *scan.Stats, o Opts) string {
 	}
 
 	s.monthChart(st.Calendar(), split+40, cardW-margin, 150, cardH-frame-stripH-60, 22)
-	s.chartKey(split+40, 108, rebuiltAny(st))
+	s.chartKey(split+40, 108, rebuiltAny(st), !st.NoGit)
 	return s.close(st, o, "builderwrapped.com")
 }
 
 // chartKey names the cover chart's marks in one line above it: bars are commits, the
 // line is prompts, and hatched bars are months rebuilt without agent logs.
-func (s *sheet) chartKey(x, y int, rebuilt bool) {
+func (s *sheet) chartKey(x, y int, rebuilt, commits bool) {
 	l := s.loc
 	label := func(dx int, text string) {
 		s.text(x+dx, y, 18, "body", 400, text)
 		x += dx + int(ems(text, .53)*18) + 26
 	}
-	s.rect(x, y-14, 16, 16, s.ink, 0)
-	label(24, l.t("cover.key_commits"))
+	if commits {
+		s.rect(x, y-14, 16, 16, s.ink, 0)
+		label(24, l.t("cover.key_commits"))
+	}
 	s.f(`<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="4"/>`, x, y-6, x+22, y-6, s.accent)
 	label(30, l.t("cover.key_prompts"))
 	if rebuilt {

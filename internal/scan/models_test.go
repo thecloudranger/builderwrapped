@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"testing"
 	"time"
@@ -76,14 +77,46 @@ func TestOpenCodeUsage(t *testing.T) {
 	sql := `create table message (id text primary key, session_id text, time_created integer, time_updated integer, data text);
 insert into message values ('1','s',` + ms("2026-10-01T10:00:00Z") + `,0,'{"role":"user"}');
 insert into message values ('2','s',` + ms("2026-10-01T10:00:09Z") + `,0,'{"role":"assistant","modelID":"deepseek-v4.1-flash","tokens":{"input":70,"output":30,"cache":{"read":9999}}}');
-insert into message values ('3','s',` + ms("2025-10-01T10:00:00Z") + `,0,'{"role":"user"}');`
+insert into message values ('3','s',` + ms("2025-10-01T10:00:00Z") + `,0,'{"role":"user"}');
+create table session_message (id text primary key, session_id text, type text, seq integer, time_created integer, time_updated integer, data text);
+insert into session_message values ('1','s','user',1,` + ms("2026-10-01T10:00:00Z") + `,0,'{"text":"copied from message"}');
+insert into session_message values ('4','s','user',2,` + ms("2026-11-01T10:00:00Z") + `,0,'{"text":"new"}');
+insert into session_message values ('5','s','assistant',3,` + ms("2026-11-01T10:00:05Z") + `,0,'{"model":{"id":"glm-5"},"tokens":{"input":20,"output":5}}');
+insert into session_message values ('6','s','idle',4,` + ms("2026-11-01T10:00:06Z") + `,0,'{}');`
 	if out, err := exec.Command("sqlite3", db, sql).CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
 	u, _ := opencodeUsage(opts(h))
 	got := u.harness("OpenCode")
-	if got.Prompts != 1 || got.Tokens != 100 {
-		t.Errorf("prompts %d tokens %d; want 1, 100", got.Prompts, got.Tokens)
+	// Old and new tables are both read; message 1 is in both and counts once.
+	if got.Prompts != 2 || got.Tokens != 125 {
+		t.Errorf("prompts %d tokens %d; want 2, 125 (100 + 25)", got.Prompts, got.Tokens)
+	}
+}
+
+func TestCursorUsage(t *testing.T) {
+	if _, err := exec.LookPath("sqlite3"); err != nil {
+		t.Skip("sqlite3 not installed")
+	}
+	h := t.TempDir()
+	db := filepath.Join(h, "Library", "Application Support", "Cursor", "User", "globalStorage", "state.vscdb")
+	if runtime.GOOS == "linux" {
+		db = filepath.Join(h, ".config", "Cursor", "User", "globalStorage", "state.vscdb")
+	}
+	os.MkdirAll(filepath.Dir(db), 0o755)
+	sql := `create table cursorDiskKV (key text unique on conflict replace, value blob);
+insert into cursorDiskKV values ('bubbleId:c:1', '{"type":1,"createdAt":"2026-03-17T09:42:57.000Z"}');
+insert into cursorDiskKV values ('bubbleId:c:2', '{"type":2,"createdAt":"2026-03-17T09:43:10.000Z","modelInfo":{"modelName":"composer-1.5"},"tokenCount":{"inputTokens":300,"outputTokens":40}}');
+insert into cursorDiskKV values ('bubbleId:c:3', '{"type":1,"createdAt":"2025-12-31T09:00:00.000Z"}');
+insert into cursorDiskKV values ('bubbleId:c:4', '{"type":1}');
+insert into cursorDiskKV values ('composerData:c', '{"createdAt":1773740577000}');`
+	if out, err := exec.Command("sqlite3", db, sql).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	u, src := cursorUsage(opts(h))
+	got := u.harness("Cursor")
+	if got.Prompts != 1 || got.Tokens != 340 || !src.Found {
+		t.Errorf("prompts %d tokens %d found %v; want 1, 340, true", got.Prompts, got.Tokens, src.Found)
 	}
 }
 

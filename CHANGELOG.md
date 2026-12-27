@@ -9,6 +9,21 @@ Removed. Internal refactors and test-only changes are left out.
 
 ## [Unreleased]
 
+### Added
+- A browser version at builderwrapped.com/wrap: pick your agent folders and it draws the
+  sheets in the tab, with the same scan as the CLI. Nothing is uploaded. It can't read git.
+- Cursor: prompts and models from Cursor's chat history.
+- Antigravity: prompts, models and tokens from the agy CLI's sessions in
+  ~/.gemini/antigravity-cli, and `agy` launches from shell history.
+
+### Changed
+- OpenCode no longer needs the `sqlite3` command. builderwrapped reads the database itself.
+- The scan is about a third faster on large Claude Code folders.
+
+### Fixed
+- OpenCode: messages from newer versions (October 2026 onwards) were missed, because they are
+  stored in a different table.
+
 ## [0.3.5] - 2026-12-11
 
 ### Added
