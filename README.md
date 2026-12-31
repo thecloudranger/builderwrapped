@@ -105,6 +105,10 @@ Everything else (prompts, tokens, commits) is read as on macOS and Linux.
 - **Checked downloads.** Every release has a `checksums.txt`, which both install scripts
   check. To check a download yourself: `shasum -a 256 -c checksums.txt --ignore-missing`.
   `go install` is checked by Go's checksum database.
+- **What the website counts.** Downloads of `install.sh` and `install.ps1`, and each year
+  drawn on the browser page, add 1 to a daily total with the visitor's country. Nothing
+  else is stored: no IP address, no ID, no cookie. The command line tool never calls it.
+  The code is in [`functions/`](functions/).
 - **The agent skill installs nothing.** It checks that `builderwrapped` is on your PATH
   and otherwise points you to [Install](#install).
 

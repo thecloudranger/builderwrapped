@@ -296,6 +296,8 @@
         const total = Math.max(1, Math.round((performance.now() - t0) / 1000));
         $('#secs').textContent = total;
         $('#now').textContent = `Read everything in ${total} seconds`;
+        // One empty request so the site can count finished wraps (day and country only).
+        fetch('/c/wrap', { method: 'POST', keepalive: true }).catch(() => {});
         finishPlot(r, () => openSet(r, m));
       } else if (m.kind === 'error') {
         clearInterval(clock);

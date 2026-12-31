@@ -1,0 +1,10 @@
+# Cloudflare Pages: the static site is in site/, the counter in functions/.
+name = "builderwrapped"
+pages_build_output_dir = "site"
+compatibility_date = "2026-12-05"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "builderwrapped-counts"
+database_id = "6d651223-2354-4047-ba6f-703127a51747"
+migrations_dir = "migrations"
