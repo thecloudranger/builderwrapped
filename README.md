@@ -19,6 +19,8 @@
   <a href="https://github.com/thecloudranger/builderwrapped/issues">Issues</a>
 </p>
 
+<p align="center">Made in Saudi Arabia 🇸🇦 by <a href="https://github.com/thecloudranger">thecloudranger</a></p>
+
 <p align="center">
   <a href="https://github.com/thecloudranger/builderwrapped/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/thecloudranger/builderwrapped?color=FF5B14&labelColor=0C1838"></a>
   <a href="https://github.com/thecloudranger/builderwrapped/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/thecloudranger/builderwrapped/total?color=FF5B14&labelColor=0C1838"></a>
